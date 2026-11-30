@@ -46,3 +46,19 @@ jobs:
         run: npm run validate:package
       - name: Build the standalone local app (no deployment)
         run: npm run build:standalone
+      - name: Smoke-test the Windows one-click launcher
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: .
+        run: |
+          $launcher = Start-Process -FilePath cmd.exe -ArgumentList '/c', 'start-folio.cmd', '--no-open' -PassThru -WindowStyle Hidden
+          try {
+            $served = $false
+            for ($attempt = 0; $attempt -lt 90 -and -not $served; $attempt++) {
+              Start-Sleep -Seconds 2
+              try { $served = (Invoke-WebRequest -Uri 'http://127.0.0.1:4179/' -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { }
+            }
+            if (-not $served) { throw 'start-folio.cmd did not serve folio on 127.0.0.1:4179.' }
+          } finally {
+            taskkill /PID $launcher.Id /T /F | Out-Null
+          }

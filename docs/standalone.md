@@ -8,7 +8,9 @@ performance engines are not rebuilt.
 ## Local operation
 
 From `addon/`, run `npm ci`, `npm run build:standalone`, then `npm start`.
-Open `http://127.0.0.1:4179/`. Node serves only the compiled app over loopback;
+Open `http://127.0.0.1:4179/`. On Windows, `start-folio.cmd` in the repository
+root runs these steps and opens the browser; `npm start -- --open` does the same
+from a terminal after a build. Node serves only the compiled app over loopback;
 accounts, holdings, IPS rules, and snapshots live in encrypted browser IndexedDB.
 There are no backend data-write endpoints.
 

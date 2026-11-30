@@ -9,12 +9,20 @@ Wealthfolio is optional, not required.
 Use Node.js 22.18 or later. The shared application code currently lives in
 `addon/`; the directory name does not mean you need to install Wealthfolio.
 
+On Windows, double-click **`start-folio.cmd`** in the repository root. It
+installs the locked dependencies when they change, builds the app, starts the
+local server and opens folio in your browser. Close its window to stop folio.
+
+Or run the steps yourself:
+
 ```powershell
 cd addon
 npm ci
 npm run build:standalone
 npm start
 ```
+
+Add `-- --open` to `npm start` to open the browser automatically.
 
 Open **http://127.0.0.1:4179/** in your browser. The server binds only to loopback
 and serves built application files. It has no financial-data upload endpoint.

@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -42,12 +43,39 @@ export async function createStandaloneServer(directory = join(addonRoot, 'dist-w
   });
   return server;
 }
+
+export function openInBrowser(url, platform = process.platform) {
+  const [command, args] = platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
+    : platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  const fallback = () => console.log(`Open ${url} in your browser.`);
+  try {
+    const child = spawn(command, args, { detached: true, stdio: 'ignore' });
+    child.on('error', fallback);
+    child.unref();
+  } catch { fallback(); }
+}
+
+export async function startStandalone({ directory, port = 4179, open = false, openBrowser = openInBrowser } = {}) {
+  const server = await createStandaloneServer(directory);
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => { server.off('error', reject); resolve(); });
+  });
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  console.log(`folio is running locally at ${url} (financial data stays in encrypted browser storage).`);
+  if (open) openBrowser(url);
+  return server;
+}
 if (isMainModule(import.meta.url)) {
   try {
-    const server = await createStandaloneServer();
-    server.on('error', () => { console.error('Cannot start folio on 127.0.0.1:4179. Stop the existing folio server or free that port.'); process.exitCode = 1; });
-    server.listen(4179, '127.0.0.1', () => console.log('folio is running locally at http://127.0.0.1:4179/ (financial data stays in encrypted browser storage).'));
+    const server = await startStandalone({ open: process.argv.includes('--open') });
+    server.on('error', () => { console.error('The local folio server stopped unexpectedly.'); process.exitCode = 1; });
     const stop = () => { server.close(); server.closeAllConnections(); };
     process.on('SIGINT', stop); process.on('SIGTERM', stop);
-  } catch { console.error('Standalone files are unavailable. Run npm run build:standalone before npm start.'); process.exitCode = 1; }
+  } catch (error) {
+    console.error(error?.syscall === 'listen'
+      ? 'Cannot start folio on 127.0.0.1:4179. Stop the existing folio server or free that port.'
+      : 'Standalone files are unavailable. Run npm run build:standalone before npm start.');
+    process.exitCode = 1;
+  }
 }

@@ -1,4 +1,4 @@
-import { emptyPortfolio, type PortfolioDocument } from '../src/lib/portfolio.ts';
+import { emptyPortfolio, unknownFacts, type PortfolioDocument } from '../src/lib/portfolio.ts';
 
 export function generatedPortfolio(): PortfolioDocument {
   return {
@@ -8,6 +8,7 @@ export function generatedPortfolio(): PortfolioDocument {
       id: `generated-holding-${index}`, accountId: `generated-account-${index}`, name: `Generated holding ${index}`,
       symbol: '', kind: index === 0 ? 'security' : 'cash',
       valueMinor: (index + 1) * 100, asOfDate: new Date().toISOString().slice(0, 10), units: null,
+      status: 'open', facts: unknownFacts(),
     })),
   };
 }

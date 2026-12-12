@@ -85,8 +85,8 @@ export function previewHoldingsCsv(text: string, accountId: string, baseCurrency
       throw new Error(`CSV row ${line} is invalid. Check its ID, name, kind, status, nonnegative value and facts, date and optional units. No rows were imported.`);
     }
     for (const issue of factIssues(holding)) note(issue.code, issue.message, true, line);
-    if (holding.status === 'open' && holding.valueMinor > 0 && holding.units !== null && /^0(?:\.0+)?$/.test(holding.units)) {
-      note('units-value-mismatch', 'An open row records zero units but a positive value. Correct the units or the value.', true, line);
+    if (holding.status !== 'sold' && holding.valueMinor > 0 && holding.units !== null && /^0(?:\.0+)?$/.test(holding.units)) {
+      note('units-value-mismatch', 'A held (open or frozen) row records zero units but a positive value. Correct the units or the value.', true, line);
     }
     for (const fact of FACTS) {
       if (headers.includes(fact.column) && fact.applies(holding) && holding.facts[fact.key] === null) {

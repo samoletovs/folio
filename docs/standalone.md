@@ -68,7 +68,7 @@ template; this repository intentionally contains no actual financial CSV.
 | `units` | Optional nonnegative decimal units, at most twelve decimal places; blank for cash. |
 | `status` | Optional `open`, `sold` or `frozen`; blank means `open`. |
 | `cost` | Optional execution cost of the position, as the source reports it. |
-| `mark` | Optional current market value as the source reports it. For an open row it must equal `value`. |
+| `mark` | Optional current market value as the source reports it. For an open or frozen row it must equal `value`. |
 | `dividends` | Optional cumulative dividends. Never added to `value`. |
 | `realized` | Optional sale proceeds. Required for a `sold` row. |
 | `fees` | Optional fees reported separately by the source. |
@@ -92,8 +92,8 @@ The preview lists every finding with its CSV row numbers, never cell contents.
 | --- | --- |
 | Sold row with a value, units or mark | The amount may be a mark or sale amount. Put proceeds in `realized` with zero `value`. |
 | Sold row without `realized` | A disposal is never inferred from a label. |
-| Open row whose `mark` differs from `value` | `value` may then include dividends or sale proceeds, so a fact would be counted twice. |
-| Open row with zero units and a positive value | Quantity and value disagree. |
+| Open or frozen row whose `mark` differs from `value` | `value` may then include dividends or sale proceeds, so a fact would be counted twice. Frozen rows stay in the allocation total, so they are checked too. |
+| Open or frozen row with zero units and a positive value | Quantity and value disagree. |
 | Cash row that is sold, or carries cost, mark, dividends or proceeds | Cash has a balance, not security facts. |
 | Value column differs from the optional source total | A position is missing from the source summary or counted twice. |
 

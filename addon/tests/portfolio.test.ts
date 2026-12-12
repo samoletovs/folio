@@ -93,9 +93,15 @@ test('unreconciled holdings never replace an account', () => {
     row({ status: 'sold', valueMinor: 500 }, { realizedMinor: 500 }),
     row({ status: 'sold', valueMinor: 0 }),
     row({ status: 'open', valueMinor: 575 }, { markMinor: 500, dividendsMinor: 75 }),
+    row({ status: 'frozen', valueMinor: 575 }, { markMinor: 500, dividendsMinor: 75 }),
     row({ status: 'open', units: '2' }, { markMinor: 0 }),
-  ]) assert.throws(() => replaceAccountHoldings(document, accountId, [replacement]), /Unreconciled holding facts/);
+  ]) assert.throws(() => replaceAccountHoldings(document, accountId, [replacement]), /Unreconciled holding facts/, replacement.status);
   assert.deepEqual(document, before);
+  const stored = structuredClone(document);
+  stored.holdings[0] = row({ status: 'frozen', valueMinor: 575 }, { markMinor: 500, dividendsMinor: 75 });
+  assert.throws(() => parsePortfolio(stored), /Unreconciled holding facts/, 'a stored frozen double count is rejected too');
+  const frozen = row({ status: 'frozen', valueMinor: 500 }, { markMinor: 500, dividendsMinor: 75 });
+  assert.deepEqual(replaceAccountHoldings(document, accountId, [frozen]).holdings.find((holding) => holding.accountId === accountId), frozen);
   const sold = row({ status: 'sold', valueMinor: 0, units: null }, { costMinor: 400, realizedMinor: 500, feesMinor: 5 });
   assert.deepEqual(replaceAccountHoldings(document, accountId, [sold]).holdings.find((holding) => holding.accountId === accountId), sold);
 });

@@ -106,7 +106,7 @@ export function factIssues(holding: Pick<LocalHolding, 'kind' | 'status' | 'valu
   if (status === 'sold' && kind !== 'cash' && facts.realizedMinor === null) {
     add('sold-without-proceeds', 'A sold row has no realized proceeds. Record them or omit the closed position; a disposal is never inferred from a label.');
   }
-  if (status === 'open' && facts.markMinor !== null && facts.markMinor !== valueMinor) {
+  if (status !== 'sold' && facts.markMinor !== null && facts.markMinor !== valueMinor) {
     add('mark-value-mismatch', 'The source mark differs from the allocation value, which may then include dividends or a sale amount. Correct one so each fact is counted once.');
   }
   return issues;

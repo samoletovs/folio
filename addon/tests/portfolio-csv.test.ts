@@ -63,19 +63,22 @@ test('ambiguous or incomplete rows are reported and rejected before account repl
     ['sold-position-held', factRow({ status: 'sold', value: marker, realized: marker })],
     ['sold-without-proceeds', factRow({ status: 'sold', value: '0' })],
     ['mark-value-mismatch', factRow({ value: marker, mark: '120.00', dividends: '7.50' })],
+    ['mark-value-mismatch', factRow({ status: 'frozen', value: marker, mark: '120.00', dividends: '7.50' })],
     ['units-value-mismatch', factRow({ units: '0', value: marker })],
+    ['units-value-mismatch', factRow({ status: 'frozen', units: '0', value: marker })],
     ['cash-security-facts', factRow({ kind: 'cash', cost: marker })],
     ['cash-sold', factRow({ kind: 'cash', status: 'sold', value: '0' })],
   ]) {
+    const label = `${code} (${row.split(',')[7]})`;
     const text = FACT_HEADER + factRow({ id: 'generated-clean' }) + '\n' + row;
     const preview = previewHoldingsCsv(text, 'generated-account', 'EUR');
-    assert.equal(preview.reconciled, false, code);
+    assert.equal(preview.reconciled, false, label);
     const finding = preview.findings.find((item) => item.code === code);
-    assert.deepEqual(finding && { rows: finding.rows, blocking: finding.blocking }, { rows: [3], blocking: true }, code);
-    assert.ok(preview.findings.every((item) => !item.message.includes('987654')), code);
+    assert.deepEqual(finding && { rows: finding.rows, blocking: finding.blocking }, { rows: [3], blocking: true }, label);
+    assert.ok(preview.findings.every((item) => !item.message.includes('987654')), label);
     assert.throws(() => importHoldingsCsv(text, 'generated-account', 'EUR'), (error: unknown) =>
       error instanceof Error && /Reconciliation is incomplete/.test(error.message) && error.message.includes('row 3') &&
-      error.message.includes('No rows were imported') && !error.message.includes('987654'), code);
+      error.message.includes('No rows were imported') && !error.message.includes('987654'), label);
   }
   assert.throws(() => previewHoldingsCsv(FACT_HEADER + factRow({ status: 'closed' }), 'generated-account', 'EUR'), /row 2 is invalid/);
   assert.throws(() => previewHoldingsCsv(FACT_HEADER + factRow({ fees: '-1.00' }), 'generated-account', 'EUR'), /row 2 is invalid/);

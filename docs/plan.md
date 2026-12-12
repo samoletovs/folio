@@ -190,7 +190,7 @@ plaintext-ledger skill as the fallback if the addon SDK proves limiting.
 5. Optional local model selects relevant, cited explanations from computed facts.
    Model-generated arithmetic and open-ended financial advice are not rendered.
 
-### Import reconciliation requirements (added 2026-09-09; not yet implemented)
+### Import reconciliation requirements (added 2026-09-09; partly implemented)
 
 An owner-supplied tracker exposed ambiguities that must be resolved before a
 snapshot can drive allocation or a new-cash draft. Use synthetic fixtures only
@@ -223,7 +223,20 @@ Acceptance cases for the implementation: dividends counted once; a purchase omit
 from a source total flagged; sold/frozen rows excluded from tradable allocation;
 an account split retained; unknown costs/cash not defaulted to zero or an exact
 balance; and a single-stock purchase not marked as completion of a diversified-core
-action. These are pending behavior tests, not claims of current addon functionality.
+action.
+
+Implemented in the standalone CSV import and workspace document (version 2; see
+`standalone.md`) and covered by synthetic tests: separate status, cost, mark,
+dividends, realized-proceeds and fee facts that never alter `value`; blank facts
+kept unknown rather than zero; dividends or a sale amount folded into `value`
+(mark mismatch), sold rows with value or without proceeds, zero units with a
+positive value, and a value column that disagrees with an entered source total all
+block account replacement; sold rows excluded from the IPS snapshot; frozen rows
+seeded as `observe` and blocking assessment when classified for rebalancing.
+Still pending: row P/L against proceeds less cost, cash as a lower bound,
+account/wrapper mapping and an account split, FX/settlement/identifier provenance,
+partial-update observation dates, and the single-stock versus diversified-core
+case. Do not claim those as current behavior.
 
 ## 9. Milestones
 

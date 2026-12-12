@@ -1,8 +1,21 @@
 import { currencyDigits } from './money.ts';
 import { calendarDate, parsePolicy, valuationTime } from './policy.ts';
-import { holdingKey, type HoldingRule, type Policy, type Snapshot } from '../types/index.ts';
+import { holdingKey, type DataIssue, type HoldingRule, type Policy, type Snapshot } from '../types/index.ts';
 
 export interface LocalAccount { id: string; name: string }
+export type PositionStatus = 'open' | 'sold' | 'frozen';
+/**
+ * Source facts as reported, in base-currency minor units. They are never added to,
+ * netted against or substituted for `valueMinor`; `null` means unknown, not zero.
+ */
+export interface SourceFacts {
+  costMinor: number | null;
+  markMinor: number | null;
+  dividendsMinor: number | null;
+  realizedMinor: number | null;
+  feesMinor: number | null;
+}
+export const SOURCE_FACT_KEYS = ['costMinor', 'markMinor', 'dividendsMinor', 'realizedMinor', 'feesMinor'] as const;
 export interface LocalHolding {
   id: string;
   accountId: string;
@@ -12,7 +25,10 @@ export interface LocalHolding {
   valueMinor: number;
   asOfDate: string;
   units: string | null;
+  status: PositionStatus;
+  facts: SourceFacts;
 }
+export interface FactIssue { code: string; message: string }
 export interface RecordedSnapshot {
   id: string;
   recordedAt: string;
@@ -21,7 +37,7 @@ export interface RecordedSnapshot {
   holdings: LocalHolding[];
 }
 export interface PortfolioDocument {
-  version: 1;
+  version: 2;
   baseCurrency: string;
   accounts: LocalAccount[];
   holdings: LocalHolding[];
@@ -65,8 +81,39 @@ function accounts(input: unknown): LocalAccount[] {
   unique(result.map((account) => account.id), 'accounts');
   return result;
 }
-export function parseLocalHolding(input: unknown): LocalHolding {
-  const value = object(input, ['id', 'accountId', 'name', 'symbol', 'kind', 'valueMinor', 'asOfDate', 'units'], 'holding');
+export function unknownFacts(): SourceFacts {
+  return { costMinor: null, markMinor: null, dividendsMinor: null, realizedMinor: null, feesMinor: null };
+}
+function factAmount(value: unknown): number | null {
+  if (value === null) return null;
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error('Invalid portfolio source fact: use null for unknown or nonnegative safe currency minor units.');
+  }
+  return value;
+}
+/** Contradictions and gaps that make a holding's source facts unusable for IPS decisions. */
+export function factIssues(holding: Pick<LocalHolding, 'kind' | 'status' | 'valueMinor' | 'units' | 'facts'>): FactIssue[] {
+  const { kind, status, valueMinor, units, facts } = holding;
+  const issues: FactIssue[] = [];
+  const add = (code: string, message: string) => issues.push({ code, message });
+  if (kind === 'cash' && status === 'sold') add('cash-sold', 'Cash cannot be sold. Record the balance as open or frozen, or omit the row.');
+  if (kind === 'cash' && (facts.costMinor !== null || facts.markMinor !== null || facts.dividendsMinor !== null || facts.realizedMinor !== null)) {
+    add('cash-security-facts', 'Cash has a balance, not cost, mark, dividends or sale proceeds. Record those facts on the holding that produced them.');
+  }
+  if (status === 'sold' && (valueMinor > 0 || (units !== null && !/^0(?:\.0+)?$/.test(units)) || (facts.markMinor ?? 0) > 0)) {
+    add('sold-position-held', 'A sold row still carries a current value, units or mark, so its amount may be a mark or sale amount. Put sale proceeds in realized with zero value, or mark the row open.');
+  }
+  if (status === 'sold' && kind !== 'cash' && facts.realizedMinor === null) {
+    add('sold-without-proceeds', 'A sold row has no realized proceeds. Record them or omit the closed position; a disposal is never inferred from a label.');
+  }
+  if (status !== 'sold' && facts.markMinor !== null && facts.markMinor !== valueMinor) {
+    add('mark-value-mismatch', 'The source mark differs from the allocation value, which may then include dividends or a sale amount. Correct one so each fact is counted once.');
+  }
+  return issues;
+}
+function readHolding(input: unknown, legacy: boolean): LocalHolding {
+  const keys = ['id', 'accountId', 'name', 'symbol', 'kind', 'valueMinor', 'asOfDate', 'units'];
+  const value = object(input, legacy ? keys : [...keys, 'status', 'facts'], 'holding');
   if (value.kind !== 'security' && value.kind !== 'cash' && value.kind !== 'pension' && value.kind !== 'real-estate') {
     throw new Error('Invalid portfolio holding kind.');
   }
@@ -80,14 +127,40 @@ export function parseLocalHolding(input: unknown): LocalHolding {
     throw new Error('Invalid portfolio units: use nonnegative decimal units with up to twelve decimal places.');
   }
   if (value.kind === 'cash' && units !== null) throw new Error('Cash has a value, not investment units.');
+  let status: PositionStatus = 'open';
+  let facts = unknownFacts();
+  if (!legacy) {
+    if (value.status !== 'open' && value.status !== 'sold' && value.status !== 'frozen') {
+      throw new Error('Invalid portfolio holding status: use open, sold or frozen.');
+    }
+    status = value.status;
+    const source = object(value.facts, [...SOURCE_FACT_KEYS], 'holding.facts');
+    facts = {
+      costMinor: factAmount(source.costMinor), markMinor: factAmount(source.markMinor),
+      dividendsMinor: factAmount(source.dividendsMinor), realizedMinor: factAmount(source.realizedMinor),
+      feesMinor: factAmount(source.feesMinor),
+    };
+  }
   return {
     id: text(value.id, 'holding.id'), accountId: text(value.accountId, 'holding.accountId'),
     name: text(value.name, 'holding.name'), symbol: text(value.symbol, 'holding.symbol', true),
-    kind: value.kind, valueMinor: value.valueMinor, asOfDate, units,
+    kind: value.kind, valueMinor: value.valueMinor, asOfDate, units, status, facts,
   };
 }
-function holdings(input: unknown, accountList: LocalAccount[]): LocalHolding[] {
-  const result = list(input, 'holdings', 5000).map(parseLocalHolding);
+function reconciled(holding: LocalHolding): LocalHolding {
+  const [first] = factIssues(holding);
+  if (first) throw new Error(`Unreconciled holding facts: ${first.message}`);
+  return holding;
+}
+/** Structural validation only; callers must still reconcile the facts before storing the holding. */
+export function parseHoldingFields(input: unknown): LocalHolding {
+  return readHolding(input, false);
+}
+export function parseLocalHolding(input: unknown): LocalHolding {
+  return reconciled(readHolding(input, false));
+}
+function holdings(input: unknown, accountList: LocalAccount[], legacy: boolean): LocalHolding[] {
+  const result = list(input, 'holdings', 5000).map((item) => reconciled(readHolding(item, legacy)));
   const selected = new Set(accountList.map((account) => account.id));
   if (result.some((holding) => !selected.has(holding.accountId))) throw new Error('A portfolio holding references an absent account.');
   unique(result.map((holding) => holdingKey(holding.accountId, holding.id)), 'holdings');
@@ -101,11 +174,13 @@ export function totalValue(values: LocalHolding[]): number {
 }
 export function parsePortfolio(input: unknown): PortfolioDocument {
   const value = object(input, ['version', 'baseCurrency', 'accounts', 'holdings', 'snapshots', 'policy'], 'document');
-  if (value.version !== 1) throw new Error('Unsupported portfolio version. Only version 1 can be opened.');
+  if (value.version !== 1 && value.version !== 2) throw new Error('Unsupported portfolio version. Only versions 1 and 2 can be opened.');
+  // Version 1 holdings predate source facts: they open as open positions with every fact unknown.
+  const legacy = value.version === 1;
   const baseCurrency = text(value.baseCurrency, 'baseCurrency');
   currencyDigits(baseCurrency);
   const accountList = accounts(value.accounts);
-  const current = holdings(value.holdings, accountList);
+  const current = holdings(value.holdings, accountList, legacy);
   const snapshots = list(value.snapshots, 'snapshots', 50).map((item): RecordedSnapshot => {
     const entry = object(item, ['id', 'recordedAt', 'label', 'accounts', 'holdings'], 'snapshot');
     const recordedAt = text(entry.recordedAt, 'snapshot.recordedAt');
@@ -113,32 +188,40 @@ export function parsePortfolio(input: unknown): PortfolioDocument {
     const archivedAccounts = accounts(entry.accounts);
     return {
       id: text(entry.id, 'snapshot.id'), recordedAt, label: text(entry.label, 'snapshot.label'),
-      accounts: archivedAccounts, holdings: holdings(entry.holdings, archivedAccounts),
+      accounts: archivedAccounts, holdings: holdings(entry.holdings, archivedAccounts, legacy),
     };
   });
   unique(snapshots.map((entry) => entry.id), 'snapshots');
   const policy = value.policy === null ? null : parsePolicy(value.policy);
   if (policy && policy.baseCurrency !== baseCurrency) throw new Error('The IPS and portfolio must use the same base currency.');
-  return { version: 1, baseCurrency, accounts: accountList, holdings: current, snapshots, policy };
+  return { version: 2, baseCurrency, accounts: accountList, holdings: current, snapshots, policy };
 }
 export function emptyPortfolio(baseCurrency: string): PortfolioDocument {
-  return parsePortfolio({ version: 1, baseCurrency, accounts: [], holdings: [], snapshots: [], policy: null });
+  return parsePortfolio({ version: 2, baseCurrency, accounts: [], holdings: [], snapshots: [], policy: null });
 }
 export function portfolioSnapshot(document: PortfolioDocument, now = new Date()): Snapshot {
+  // Sold rows are closed positions: their facts stay on record but never enter allocation.
+  const current = document.holdings.filter((holding) => holding.status !== 'sold');
   return {
     baseCurrency: document.baseCurrency,
     accounts: document.accounts.map((account) => ({ ...account })),
-    holdings: document.holdings.map((holding) => ({
+    holdings: current.map((holding) => ({
       accountId: holding.accountId, holdingId: holding.id, label: holding.name,
       kind: holding.kind === 'cash' ? 'cash' : 'security',
       valueMinor: holding.valueMinor, baseCurrency: document.baseCurrency, asOfDate: holding.asOfDate,
     })),
-    issues: document.holdings.flatMap((holding) => {
+    issues: current.flatMap((holding) => {
       const rule = document.policy?.holdings.find((item) => item.accountId === holding.accountId && item.holdingId === holding.id);
-      return rule && rule.kind !== holding.kind ? [{
+      const issues: DataIssue[] = [];
+      if (rule && rule.kind !== holding.kind) issues.push({
         code: 'holding-kind-changed', accountId: holding.accountId, holdingId: holding.id,
         message: 'The holding kind differs from its IPS classification. Update the policy before relying on this assessment.',
-      }] : [];
+      });
+      if (rule?.treatment === 'rebalance' && holding.status === 'frozen') issues.push({
+        code: 'frozen-holding-tradable', accountId: holding.accountId, holdingId: holding.id,
+        message: 'A frozen holding is classified for rebalancing. Observe or reserve it in the IPS; frozen positions are excluded from tradable allocation.',
+      });
+      return issues;
     }), fetchedAt: now.toISOString(),
   };
 }
@@ -146,9 +229,9 @@ export function seedPortfolioPolicy(document: PortfolioDocument): Policy {
   return {
     version: 1, baseCurrency: document.baseCurrency, accountIds: document.accounts.map((account) => account.id),
     categories: [], goals: [],
-    holdings: document.holdings.map((holding) => ({
+    holdings: document.holdings.filter((holding) => holding.status !== 'sold').map((holding) => ({
       accountId: holding.accountId, holdingId: holding.id, kind: holding.kind,
-      treatment: holding.kind === 'real-estate' ? 'observe' : holding.kind === 'cash' ? 'reserve' : 'rebalance',
+      treatment: holding.kind === 'real-estate' || holding.status === 'frozen' ? 'observe' : holding.kind === 'cash' ? 'reserve' : 'rebalance',
       categoryId: null, terBps: null,
     })),
     bands: { absoluteBps: 500, relativeBps: 2500 }, costCeilingBps: 0,

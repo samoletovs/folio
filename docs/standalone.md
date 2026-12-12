@@ -48,12 +48,13 @@ asset. Existing IPS references remain visible as issues until explicitly reviewe
 The generic format is UTF-8, comma-delimited, with a header:
 
 ```text
-id,name,symbol,kind,value,currency,as_of,units
+id,name,symbol,kind,value,currency,as_of,units,status,cost,mark,dividends,realized,fees
 ```
 
-`symbol` and `units` are optional columns. All other columns are required.
-The UI can download an empty header template; this repository intentionally
-contains no actual financial CSV.
+`symbol`, `units`, `status` and the source-fact columns `cost`, `mark`,
+`dividends`, `realized` and `fees` are optional. All other columns are required,
+so older valuation-only files still import. The UI can download an empty header
+template; this repository intentionally contains no actual financial CSV.
 
 | Column | Required value |
 | --- | --- |
@@ -65,11 +66,55 @@ contains no actual financial CSV.
 | `currency` | Exact uppercase portfolio base currency. Foreign-currency rows are rejected, not converted. |
 | `as_of` | Genuine `YYYY-MM-DD` valuation date. |
 | `units` | Optional nonnegative decimal units, at most twelve decimal places; blank for cash. |
+| `status` | Optional `open`, `sold` or `frozen`; blank means `open`. |
+| `cost` | Optional execution cost of the position, as the source reports it. |
+| `mark` | Optional current market value as the source reports it. For an open or frozen row it must equal `value`. |
+| `dividends` | Optional cumulative dividends. Never added to `value`. |
+| `realized` | Optional sale proceeds. Required for a `sold` row. |
+| `fees` | Optional fees reported separately by the source. |
 
 Quoted commas and doubled quote marks are supported, as are BOM and common
 line endings. Dates and monetary precision are validated locally. Duplicate
 IDs, unsupported columns, invalid rows and oversized imports reject the
 entire file; no partial import or silent rounding occurs.
+
+### Reconciliation before replacement
+
+The `value` column is the only amount used for allocation and IPS decisions.
+Source facts are stored separately in base-currency amounts and are never added
+to, netted against or substituted for it. A blank fact stays **unknown**; it is
+not read as zero.
+
+The preview lists every finding with its CSV row numbers, never cell contents.
+**Replace account holdings** stays disabled until there are no blocking findings:
+
+| Blocking finding | Why |
+| --- | --- |
+| Sold row with a value, units or mark | The amount may be a mark or sale amount. Put proceeds in `realized` with zero `value`. |
+| Sold row without `realized` | A disposal is never inferred from a label. |
+| Open or frozen row whose `mark` differs from `value` | `value` may then include dividends or sale proceeds, so a fact would be counted twice. Frozen rows stay in the allocation total, so they are checked too. |
+| Open or frozen row with zero units and a positive value | Quantity and value disagree. |
+| Cash row that is sold, or carries cost, mark, dividends or proceeds | Cash has a balance, not security facts. |
+| Value column differs from the optional source total | A position is missing from the source summary or counted twice. |
+
+Enter the account total from the statement or tracker summary in **Source total
+of the value column** to run the last check. Unknown facts, a missing source
+total, a missing `status` column and missing fact columns are listed as notes but
+do not block a valuation-only import. Every per-row rule except the zero-units
+check is enforced again whenever the workspace is saved or opened.
+
+Sold rows stay on record but are excluded from the IPS snapshot, so they never
+count as tradable allocation; an IPS mapping that still references one is shown
+for review. Frozen rows stay in allocation but must be `observe` or `reserve` in
+the IPS. A frozen holding classified for rebalancing blocks assessment and
+drafts until the IPS is corrected. New IPS drafts seed frozen holdings as
+`observe` and omit sold ones.
+
+Not yet checked: row P/L against proceeds less cost, cash reported only as a
+lower bound, account/wrapper mapping across a multi-account source, and FX,
+settlement or identifier provenance. Resolve those in the source before import.
+
+### Replacement
 
 Limits: 2 MiB and 5,000 rows. Preview the first rows and row count, then
 explicitly confirm replacement of the selected account's current holdings.
@@ -117,6 +162,12 @@ contain current accounts, holdings, the optional IPS, and recorded snapshots.
 They are distinct from the optional addon's IPS-only backups. The encrypted file
 limit is 10 MiB; the plaintext document is bounded below that limit. Backup and
 restore are explicit local file operations, not sync.
+
+The plaintext workspace document is version 2, which adds holding status and
+source facts. Version 1 workspaces and backups still open: their holdings become
+open positions with every source fact unknown, and the next save writes version 2.
+An older build of the app rejects a version 2 document as unsupported rather than
+dropping those fields.
 
 Keep backups in private storage outside git. There is no password reset. If
 the stored record is structurally damaged, Recover damaged storage can clear

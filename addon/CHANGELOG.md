@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Import reconciliation for standalone CSV snapshots: optional `status`, `cost`,
+  `mark`, `dividends`, `realized` and `fees` columns kept as separate source facts
+  (blank means unknown, not zero), and an optional source total. The preview lists
+  findings by row number and blocks account replacement while a sold row keeps a
+  value or lacks proceeds, a mark differs from the allocation value, units and value
+  disagree, cash carries security facts, or the rows miss the source total. Sold
+  rows are excluded from the IPS snapshot; frozen rows must be observed or
+  reserved. The workspace document is now version 2; version 1 data still opens.
+
 - Standalone local portfolio app, independent of Wealthfolio installation:
   accounts, manual holdings/cash/valuations, per-account CSV preview/replacement,
   and dated snapshot history.

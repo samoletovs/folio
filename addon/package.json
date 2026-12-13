@@ -51,5 +51,10 @@
     "tailwindcss": "^4.1.13",
     "typescript": "^5.9.2",
     "vite": "^7.3.7"
+  },
+  "overrides": {
+    "@wealthfolio/ui": {
+      "i18next": "^26.3.4"
+    }
   }
 }

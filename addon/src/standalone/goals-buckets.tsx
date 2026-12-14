@@ -102,19 +102,22 @@ function BucketCard({ status, document, busy, today, onEdit, onRemove }: {
     {status.lines.length === 0
       ? <p className="folio-note">No holdings are assigned yet. Assign them below.</p>
       : <details><summary>{status.lines.length} {status.lines.length === 1 ? 'holding' : 'holdings'} in this goal</summary><ul>{status.lines.map((line) => <li key={holdingKey(line.holding.accountId, line.holding.id)}>
-        {line.holding.name}: {money(line.holding.valueMinor)}, {ACCESS_HELD[line.access.access].toLowerCase()}<PayoutNote holding={line.holding} payout={line.access.availableDate} today={today} inline />
+        {line.holding.name}: <HoldingFacts holding={line.holding} access={line.access} accountName={document.accounts.find((account) => account.id === line.holding.accountId)?.name} currency={document.baseCurrency} today={today} />
       </li>)}</ul></details>}
   </article>;
 }
 
-/** A fixed term's payout date, or a matured warning once that date has passed. */
-function PayoutNote({ holding, payout, today, inline = false }: { holding: LocalHolding; payout: string | null; today: string; inline?: boolean }) {
-  if (payout === null || holding.fixedTerm === null) return null;
-  if (payout < today) {
-    const text = <>Matured <span className="folio-nowrap">{holding.fixedTerm.maturityDate}:</span> update the holding</>;
-    return inline ? <span className="folio-warning">. {text}</span> : <small className="folio-warning">{text}</small>;
-  }
-  return inline ? <>, pays out <span className="folio-nowrap">{payout}</span></> : <small>Pays out <span className="folio-nowrap">{payout}</span></small>;
+/** One facts line for a holding, the same in the goal cards and the assignment list. */
+function HoldingFacts({ holding, access, accountName, currency, today }: {
+  holding: LocalHolding; access: ReturnType<typeof holdingAccess>; accountName: string | undefined; currency: string; today: string;
+}) {
+  const payout = access.availableDate;
+  return <>
+    {ACCESS_HELD[access.access]} · <span className="folio-nowrap">{formatMoney(holding.valueMinor, currency)}</span>{accountName && <> · {accountName}</>}
+    {payout !== null && holding.fixedTerm !== null && (payout < today
+      ? <span className="folio-warning"> · <span className="folio-nowrap">Matured {holding.fixedTerm.maturityDate}:</span> update the holding</span>
+      : <> · <span className="folio-nowrap">pays out {payout}</span></>)}
+  </>;
 }
 
 export function GoalsBuckets({ document, busy, today, onSave }: {
@@ -171,7 +174,7 @@ export function GoalsBuckets({ document, busy, today, onSave }: {
           const access = holdingAccess(holding);
           const key = holdingKey(holding.accountId, holding.id);
           return <li key={key}>
-            <div><strong>{holding.name}</strong><small>{ACCESS_HELD[access.access]} · {money(holding.valueMinor)} · {document.accounts.find((account) => account.id === holding.accountId)?.name}<PayoutNote holding={holding} payout={access.availableDate} today={today} inline /></small></div>
+            <div><strong>{holding.name}</strong><small><HoldingFacts holding={holding} access={access} accountName={document.accounts.find((account) => account.id === holding.accountId)?.name} currency={document.baseCurrency} today={today} /></small></div>
             <select aria-label={`Goal for ${holding.name}`} aria-disabled={busy || undefined} value={pending?.key === key ? pending.bucketId : holding.bucketId ?? ''} onChange={(event) => {
               if (busy) return;
               const bucketId = event.target.value;

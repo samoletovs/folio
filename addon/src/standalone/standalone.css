@@ -15,6 +15,8 @@ body { margin: 0; }
 .folio .folio-field-grid + .folio-check { margin-top: 1rem; }
 .folio fieldset > .folio-actions, .folio .folio-spaced { margin-top: 1rem; }
 @media (min-width: 40rem) { .folio .folio-field-grid > .folio-wide { grid-column: span 2; } }
+.folio .folio-edit-row > .folio-wide { flex: 2 1 20rem; }
+.folio .folio-start { text-align: left; }
 /* On phones, a fixed grid keeps the section buttons from reflowing when the selected one turns bold. */
 @media (max-width: 700px) { .folio .folio-nav { display: grid; grid-template-columns: 1fr 1fr; } }
 .folio .folio-assignments { list-style: none; padding: 0; margin: 1rem 0 0; border-top: 1px solid var(--folio-line); }

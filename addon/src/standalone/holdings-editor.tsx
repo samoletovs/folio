@@ -110,7 +110,7 @@ export function HoldingEditor({ document, holding, busy, onSave, onCancel }: {
         <label>Valued on<input required type="date" value={date} disabled={busy} onChange={(event) => setDate(event.target.value)} /></label>
         <label>Symbol or reference (optional)<input maxLength={200} value={symbol} disabled={busy} onChange={(event) => setSymbol(event.target.value)} /></label>
         {kind !== 'cash' && <label>Units (optional)<input inputMode="decimal" value={units} disabled={busy} onChange={(event) => setUnits(event.target.value)} /></label>}
-        {document.buckets.length > 0 && <label>Goal<select value={bucketId} disabled={busy} onChange={(event) => setBucketId(event.target.value)}><option value="">Not assigned</option>{document.buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.label}</option>)}</select></label>}
+        {document.buckets.length > 0 && <label className="folio-wide">Goal<select value={bucketId} disabled={busy} onChange={(event) => setBucketId(event.target.value)}><option value="">Not assigned</option>{document.buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.label}</option>)}</select></label>}
       </div>
       {termAllowed && <fieldset>
         <legend>Fixed term</legend>

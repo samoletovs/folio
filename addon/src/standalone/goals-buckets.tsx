@@ -113,7 +113,7 @@ function HoldingFacts({ holding, access, accountName, currency, today }: {
 }) {
   const payout = access.availableDate;
   return <>
-    {ACCESS_HELD[access.access]} · <span className="folio-nowrap">{formatMoney(holding.valueMinor, currency)}</span>{accountName && <> · {accountName}</>}
+    <span className="folio-nowrap">{ACCESS_HELD[access.access]}</span> · <span className="folio-nowrap">{formatMoney(holding.valueMinor, currency)}</span>{accountName && <> · {accountName}</>}
     {payout !== null && holding.fixedTerm !== null && (payout < today
       ? <span className="folio-warning"> · <span className="folio-nowrap">Matured {holding.fixedTerm.maturityDate}:</span> update the holding</span>
       : <> · <span className="folio-nowrap">pays out {payout}</span></>)}

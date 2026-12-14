@@ -5,7 +5,7 @@ import { evaluatePolicy } from '../src/lib/evaluation.ts';
 import { generatedPortfolio } from './portfolio-fixture.ts';
 
 test('standalone portfolio works without SDK, accounts, credentials or a policy', () => {
-  assert.deepEqual(emptyPortfolio('EUR'), { version: 2, baseCurrency: 'EUR', accounts: [], holdings: [], snapshots: [], policy: null });
+  assert.deepEqual(emptyPortfolio('EUR'), { version: 3, baseCurrency: 'EUR', accounts: [], holdings: [], snapshots: [], policy: null, buckets: [], plans: [] });
   const document = generatedPortfolio();
   const snapshot = portfolioSnapshot(parsePortfolio(document));
   assert.equal(snapshot.holdings.length, document.holdings.length);
@@ -17,7 +17,7 @@ test('standalone portfolio works without SDK, accounts, credentials or a policy'
 test('strict documents reject invalid accounts, duplicate identities, currencies and unsafe values', () => {
   const document = generatedPortfolio();
   for (const bad of [
-    { ...document, version: 3 }, { ...document, baseCurrency: 'INVALID' },
+    { ...document, version: 4 }, { ...document, baseCurrency: 'INVALID' },
     { ...document, unexpected: 'not printed' }, { ...document, accounts: [...document.accounts, document.accounts[0]] },
     { ...document, holdings: [{ ...document.holdings[0], accountId: 'absent' }] },
     { ...document, holdings: [document.holdings[0], document.holdings[0]] },
@@ -69,17 +69,92 @@ test('standalone adapter gates changed property classifications and preserves po
   assert.equal(seedPortfolioPolicy(valid).holdings[0].treatment, 'observe');
 });
 
-test('version 1 documents open as version 2 with every source fact unknown', () => {
+test('version 1 documents open as version 3 with every source fact unknown', () => {
   const document = generatedPortfolio();
-  const legacyHoldings = document.holdings.map(({ status: _status, facts: _facts, ...holding }) => holding);
-  const migrated = parsePortfolio({ ...document, version: 1, holdings: legacyHoldings, snapshots: [
+  const legacyHoldings = document.holdings.map(({ status: _status, facts: _facts, bucketId: _bucket, fixedTerm: _term, currencies: _currencies, ...holding }) => holding);
+  const { buckets: _buckets, plans: _plans, ...legacyDocument } = document;
+  const migrated = parsePortfolio({ ...legacyDocument, version: 1, holdings: legacyHoldings, snapshots: [
     { id: 'generated-snapshot', label: 'Generated archive', recordedAt: new Date().toISOString(), accounts: document.accounts, holdings: legacyHoldings },
   ] });
-  assert.equal(migrated.version, 2);
+  assert.equal(migrated.version, 3);
   assert.deepEqual(migrated.holdings, document.holdings);
   assert.deepEqual(migrated.snapshots[0].holdings, document.holdings);
-  assert.throws(() => parsePortfolio({ ...document, version: 1 }), /holding/);
+  assert.deepEqual([migrated.buckets, migrated.plans], [[], []]);
+  assert.throws(() => parsePortfolio({ ...legacyDocument, version: 1 }), /holding/);
   assert.throws(() => parsePortfolio({ ...document, holdings: legacyHoldings }), /status/);
+});
+
+test('version 2 documents open as version 3 and keep their strict version 2 shape', () => {
+  const document = generatedPortfolio();
+  const { buckets: _buckets, plans: _plans, ...legacyDocument } = document;
+  const version2Holdings = document.holdings.map(({ bucketId: _bucket, fixedTerm: _term, currencies: _currencies, ...holding }) => holding);
+  const migrated = parsePortfolio({ ...legacyDocument, version: 2, holdings: version2Holdings });
+  assert.equal(migrated.version, 3);
+  assert.deepEqual(migrated.holdings, document.holdings);
+  assert.deepEqual([migrated.buckets, migrated.plans], [[], []]);
+  assert.throws(() => parsePortfolio({ ...legacyDocument, version: 2, holdings: document.holdings }), /holding/, 'version 2 rows have no planning fields');
+  assert.throws(() => parsePortfolio({ ...document, version: 2 }), /version 3/, 'version 2 documents have no buckets or plans');
+  assert.throws(() => parsePortfolio({ ...document, holdings: version2Holdings }), /holding/, 'version 3 rows state their planning fields');
+  assert.throws(() => parsePortfolio({ ...legacyDocument, version: 3 }), /buckets/, 'version 3 documents state their buckets and plans');
+});
+
+test('version 3 rejects contradictory buckets, fixed terms, currency exposure and plans', () => {
+  const document = generatedPortfolio();
+  const bucket = { id: 'generated-bucket', label: 'Generated reserve', access: 'instant', targetMinor: 1000, targetDate: null, monthlySpendMinor: null, returnBps: null };
+  const term = { issueDate: '2030-01-15', maturityDate: '2031-01-15', termMonths: 12, rateBps: 300, earlyExit: 'days', autoReinvest: false };
+  const exposure = { currency: 'USD', shareBps: 6000, amountMinor: null };
+  const step = { id: 'generated-step', dueDate: '2030-02-01', plannedMinor: 100, status: 'planned', doneDate: null, boughtMinor: null };
+  const dip = { indexLabel: 'Generated index', triggerBps: 1000, level: null, peak: null, readingDate: null };
+  const holding = (changes: Record<string, unknown>) => ({ ...document, buckets: [bucket], holdings: [{ ...document.holdings[0], ...changes }, document.holdings[1]] });
+  const plan = (changes: Record<string, unknown>) => ({ ...document, plans: [{ id: 'generated-plan', label: 'Generated plan', instalments: [step], dipRule: null, ...changes }] });
+  const valid = parsePortfolio({ ...holding({ bucketId: bucket.id, fixedTerm: term, currencies: [exposure] }), plans: plan({ dipRule: dip }).plans });
+  assert.equal(valid.holdings[0].fixedTerm?.termMonths, 12);
+  assert.equal(valid.plans[0].instalments.length, 1);
+  for (const [bad, reason] of [
+    [holding({ bucketId: 'absent' }), /absent goal bucket/],
+    [{ ...document, buckets: [bucket, bucket] }, /duplicate/],
+    [{ ...document, buckets: [{ ...bucket, access: 'weekly' }] }, /access/],
+    [{ ...document, buckets: [{ ...bucket, targetMinor: 0 }] }, /bucket target/],
+    [{ ...document, buckets: [{ ...bucket, targetDate: '2030-02-30' }] }, /target date/],
+    [{ ...document, buckets: [{ ...bucket, returnBps: 2001 }] }, /assumed return/],
+    [holding({ fixedTerm: { ...term, maturityDate: term.issueDate } }), /maturity date/],
+    [holding({ fixedTerm: { ...term, maturityDate: '9999-12-31' } }), /before the year 9999/],
+    [{ ...document, buckets: [{ ...bucket, targetDate: '9999-01-01' }] }, /before the year 9999/],
+    [holding({ fixedTerm: { ...term, termMonths: 18 } }), /whole years/],
+    [holding({ fixedTerm: { ...term, earlyExit: 'never' } }), /early exit/],
+    [holding({ fixedTerm: { ...term, rateBps: 10_001 } }), /rate/],
+    [holding({ fixedTerm: { ...term, compounding: true } }), /fixed term/],
+    [holding({ kind: 'pension', fixedTerm: term }), /only investments and cash/],
+    [holding({ currencies: [{ ...exposure, currency: 'EUR' }] }), /other than the base currency/],
+    [holding({ currencies: [exposure, exposure] }), /duplicate/],
+    [holding({ currencies: [exposure, { ...exposure, currency: 'GBP', shareBps: 4001 }] }), /at most 100%/],
+    [holding({ currencies: [{ ...exposure, shareBps: 0 }] }), /currency share/],
+    [plan({ instalments: [{ ...step, status: 'bought' }] }), /amount actually bought/],
+    [plan({ instalments: [{ ...step, doneDate: '2030-02-01' }] }), /planned instalment/],
+    [plan({ instalments: [{ ...step, status: 'skipped', doneDate: '2030-02-01', boughtMinor: 100 }] }), /skipped/],
+    [plan({ instalments: [step, step] }), /duplicate/],
+    [plan({ instalments: [{ ...step, plannedMinor: 0 }] }), /planned amount/],
+    [plan({ dipRule: { ...dip, level: '90.5' } }), /together/],
+    [plan({ dipRule: { ...dip, level: '101.0', peak: '100.0', readingDate: '2030-02-01' } }), /cannot be below/],
+    [plan({ dipRule: { ...dip, level: '1e3', peak: '100.0', readingDate: '2030-02-01' } }), /positive number/],
+    [plan({ dipRule: { ...dip, triggerBps: 10_000 } }), /trigger/],
+  ] as const) assert.throws(() => parsePortfolio(bad), reason);
+});
+
+test('account re-imports keep bucket, fixed-term and currency details of the same holding', () => {
+  const document = generatedPortfolio();
+  const bucket = { id: 'generated-bucket', label: 'Generated reserve', access: 'days' as const, targetMinor: null, targetDate: null, monthlySpendMinor: null, returnBps: null };
+  const term = { issueDate: '2030-01-15', maturityDate: '2031-01-15', termMonths: 12, rateBps: 300, earlyExit: 'days' as const, autoReinvest: false };
+  const exposure = [{ currency: 'USD', shareBps: 6000, amountMinor: null }];
+  const planned = parsePortfolio({ ...document, buckets: [bucket], holdings: [{ ...document.holdings[0], bucketId: bucket.id, fixedTerm: term, currencies: exposure }, document.holdings[1]] });
+  const accountId = planned.holdings[0].accountId;
+  const csvRow = { ...document.holdings[0], valueMinor: 700 };
+  const [kept] = replaceAccountHoldings(planned, accountId, [csvRow]).holdings.filter((holding) => holding.accountId === accountId);
+  assert.deepEqual([kept.valueMinor, kept.bucketId, kept.fixedTerm, kept.currencies], [700, bucket.id, term, exposure]);
+  const [renamed] = replaceAccountHoldings(planned, accountId, [{ ...csvRow, id: 'generated-new-id' }]).holdings.filter((holding) => holding.accountId === accountId);
+  assert.deepEqual([renamed.bucketId, renamed.fixedTerm, renamed.currencies], [null, null, []], 'a new holding ID starts without planning details');
+  const [property] = replaceAccountHoldings(planned, accountId, [{ ...csvRow, kind: 'real-estate' }]).holdings.filter((holding) => holding.accountId === accountId);
+  assert.equal(property.fixedTerm, null, 'a fixed term is not carried to a kind that cannot have one');
 });
 
 test('unreconciled holdings never replace an account', () => {

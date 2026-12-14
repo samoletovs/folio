@@ -5,3 +5,34 @@ body { margin: 0; }
 .folio .folio-row-actions { display: flex; justify-content: flex-end; gap: .4rem; }
 .folio .folio-row-actions button { padding: .4rem .6rem; font-size: .8rem; min-height: 2.5rem; }
 .folio .folio-editor { max-width: 68rem; }
+.folio .folio-card { padding: 1.5rem 0; border-bottom: 1px solid var(--folio-line); }
+.folio .folio-card:last-of-type { border-bottom: 0; }
+.folio .folio-card .folio-totals { margin: 1.25rem 0; }
+.folio .folio-card details { border-bottom: 0; padding-bottom: 0; }
+.folio .folio-field-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; align-items: end; margin-top: 1rem; }
+.folio .folio-field-grid > .folio-actions { grid-column: 1 / -1; }
+.folio .folio-field-grid > button { justify-self: start; }
+.folio .folio-field-grid + .folio-check { margin-top: 1rem; }
+.folio fieldset > .folio-actions, .folio .folio-spaced { margin-top: 1rem; }
+@media (min-width: 40rem) { .folio .folio-field-grid > .folio-wide { grid-column: span 2; } }
+.folio .folio-edit-row > .folio-wide { flex: 2 1 20rem; }
+.folio .folio-start { text-align: left; }
+/* On phones, a fixed grid keeps the section buttons from reflowing when the selected one turns bold. */
+@media (max-width: 700px) { .folio .folio-nav { display: grid; grid-template-columns: 1fr 1fr; } }
+.folio .folio-assignments { list-style: none; padding: 0; margin: 1rem 0 0; border-top: 1px solid var(--folio-line); }
+.folio .folio-assignments li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1.5rem; padding: .75rem 0; border-bottom: 1px solid var(--folio-line); }
+.folio .folio-assignments li > div { flex: 1 1 16rem; min-width: 0; }
+.folio .folio-assignments select { flex: 0 1 24rem; width: auto; }
+@media (max-width: 40rem) { .folio .folio-assignments select { flex-basis: 100%; } }
+/* Long card names wrap beside their actions instead of pushing the actions to a new line. */
+.folio .folio-card > .folio-section-heading { flex-wrap: nowrap; align-items: flex-start; }
+.folio .folio-card > .folio-section-heading > :first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.folio .folio-card > .folio-section-heading > .folio-row-actions { flex: none; }
+.folio .folio-subheading { margin-top: 2rem; }
+.folio table.folio-compact { min-width: 0; }
+.folio .folio-compact .folio-row-actions { flex-wrap: wrap; }
+.folio .folio-nowrap { white-space: nowrap; }
+.folio .folio-instalments { list-style: none; padding: 0; margin: .5rem 0 1rem; border-top: 1px solid var(--folio-line); }
+.folio .folio-instalments li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--folio-line); }
+.folio .folio-instalment-facts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; font-variant-numeric: tabular-nums; }
+.folio ul.folio-warning { margin: 1rem 0; }

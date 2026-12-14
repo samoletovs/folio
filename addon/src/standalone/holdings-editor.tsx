@@ -1,19 +1,34 @@
-import { useState, type FormEvent } from 'react';
-import { currencyDigits, formatMoney, parseAmount } from '../lib/money.ts';
-import { parseLocalHolding, unknownFacts, type LocalHolding, type PortfolioDocument } from '../lib/portfolio.ts';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { bpsToPercentText, percentToBps } from '../lib/decimal.ts';
+import { defaultMaturity } from '../lib/fixed-terms.ts';
+import { formatMoney, parseAmount } from '../lib/money.ts';
+import { parseLocalHolding, unknownFacts, type CurrencyExposure, type FixedTerm, type LocalHolding, type PortfolioDocument } from '../lib/portfolio.ts';
 import { CSV_HEADER, MAX_CSV_BYTES, previewHoldingsCsv, type CsvPreview, type ImportFinding } from '../lib/portfolio-csv.ts';
+import { localDate } from '../lib/working-days.ts';
+import { editableAmount } from './amounts.ts';
 import { downloadPrivateFile } from './download.ts';
 
-function editableAmount(value: number, currency: string) {
-  const digits = currencyDigits(currency);
-  const scale = 10n ** BigInt(digits);
-  const amount = BigInt(value);
-  return digits ? `${amount / scale}.${(amount % scale).toString().padStart(digits, '0')}` : String(amount);
+type TermUnit = 'months' | 'years';
+interface ExposureRow { key: string; currency: string; share: string; amount: string }
+function termMonths(count: string, unit: TermUnit): number {
+  const value = Number(count.trim());
+  if (!/^[1-9]\d?$/.test(count.trim()) || (unit === 'months' ? value > 12 : value > 30)) {
+    throw new Error(unit === 'months' ? 'Enter a term from 1 to 12 months, or choose years.' : 'Enter a term from 1 to 30 years.');
+  }
+  return unit === 'years' ? value * 12 : value;
+}
+function percent(text: string, message: string, minimum: number): number {
+  let bps: number;
+  try { bps = percentToBps(text); } catch { throw new Error(message); }
+  if (bps < minimum || bps > 10_000) throw new Error(message);
+  return bps;
 }
 export function HoldingEditor({ document, holding, busy, onSave, onCancel }: {
   document: PortfolioDocument; holding: LocalHolding | null; busy: boolean;
   onSave: (holding: LocalHolding) => Promise<void>; onCancel: () => void;
 }) {
+  const today = localDate();
+  const term = holding?.fixedTerm ?? null;
   const [accountId, setAccountId] = useState(holding?.accountId ?? document.accounts[0]?.id ?? '');
   const [name, setName] = useState(holding?.name ?? '');
   const [symbol, setSymbol] = useState(holding?.symbol ?? '');
@@ -21,12 +36,49 @@ export function HoldingEditor({ document, holding, busy, onSave, onCancel }: {
   const [value, setValue] = useState(holding ? editableAmount(holding.valueMinor, document.baseCurrency) : '');
   const [date, setDate] = useState(holding?.asOfDate ?? new Date().toISOString().slice(0, 10));
   const [units, setUnits] = useState(holding?.units ?? '');
+  const [bucketId, setBucketId] = useState(holding?.bucketId ?? '');
+  const [hasTerm, setHasTerm] = useState(term !== null);
+  const [issueDate, setIssueDate] = useState(term?.issueDate ?? today);
+  const [termCount, setTermCount] = useState(term ? String(term.termMonths > 12 ? term.termMonths / 12 : term.termMonths) : '12');
+  const [termUnit, setTermUnit] = useState<TermUnit>(term && term.termMonths > 12 ? 'years' : 'months');
+  const [maturity, setMaturity] = useState(term?.maturityDate ?? defaultMaturity(today, 12));
+  const [maturityEdited, setMaturityEdited] = useState(false);
+  const [rate, setRate] = useState(term ? bpsToPercentText(term.rateBps) : '');
+  const [earlyExit, setEarlyExit] = useState<FixedTerm['earlyExit']>(term?.earlyExit ?? 'days');
+  const [autoReinvest, setAutoReinvest] = useState(term?.autoReinvest ?? false);
+  const [exposures, setExposures] = useState<ExposureRow[]>(() => (holding?.currencies ?? []).map((entry) => ({
+    key: crypto.randomUUID(), currency: entry.currency, share: bpsToPercentText(entry.shareBps),
+    amount: entry.amountMinor === null ? '' : editableAmount(entry.amountMinor, entry.currency),
+  })));
   const [error, setError] = useState('');
+  const termAllowed = kind === 'security' || kind === 'cash';
+  // The editor replaces the page, so keyboard focus moves to its heading.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
+  // Until the maturity date is edited by hand, it follows the start date and the term.
+  function updateTerm(nextIssue: string, nextCount: string, nextUnit: TermUnit) {
+    setIssueDate(nextIssue); setTermCount(nextCount); setTermUnit(nextUnit);
+    if (maturityEdited) return;
+    try { setMaturity(defaultMaturity(nextIssue, termMonths(nextCount, nextUnit))); } catch { /* Incomplete input keeps the previous date. */ }
+  }
+  const updateExposure = (key: string, changes: Partial<ExposureRow>) => setExposures(exposures.map((row) => row.key === key ? { ...row, ...changes } : row));
   async function submit(event: FormEvent) {
     event.preventDefault(); setError('');
     try {
       const valueMinor = parseAmount(value, document.baseCurrency);
       const facts = holding?.facts ?? unknownFacts();
+      const fixedTerm: FixedTerm | null = termAllowed && hasTerm ? {
+        issueDate, maturityDate: maturity, termMonths: termMonths(termCount, termUnit),
+        rateBps: percent(rate, 'Enter the yearly rate as a percentage from 0 to 100 with at most two decimals, such as 3.25.', 0),
+        earlyExit, autoReinvest,
+      } : null;
+      const currencies: CurrencyExposure[] = exposures.map((row) => {
+        const currency = row.currency.trim().toUpperCase();
+        return {
+          currency, shareBps: percent(row.share, 'Enter each currency share as a percentage from 0.01 to 100, such as 60.', 1),
+          amountMinor: row.amount.trim() ? parseAmount(row.amount.trim(), currency) : null,
+        };
+      });
       await onSave(parseLocalHolding({
         id: holding?.id ?? crypto.randomUUID(), accountId, name: name.trim(), symbol: symbol.trim(),
         kind, valueMinor, asOfDate: date,
@@ -34,12 +86,13 @@ export function HoldingEditor({ document, holding, busy, onSave, onCancel }: {
         status: holding?.status ?? 'open',
         // A manually revalued holding no longer matches the imported mark, which then becomes unknown.
         facts: { ...facts, markMinor: holding && valueMinor !== holding.valueMinor ? null : facts.markMinor },
+        bucketId: bucketId || null, fixedTerm, currencies,
       }));
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'The holding was not saved.'); }
   }
   const imported = holding !== null && (holding.status !== 'open' || Object.values(holding.facts).some((fact) => fact !== null));
   return <section className="folio-editor">
-    <h2>{holding ? 'Update holding' : 'Add a holding or cash balance'}</h2>
+    <h2 ref={heading} tabIndex={-1}>{holding ? 'Update holding' : 'Add a holding or cash balance'}</h2>
     <p>Enter its total current value in {document.baseCurrency}, as reported by your statement or manual valuation. Units are descriptive only; no prices or exchange rates are fetched.</p>
     {holding && <p className="folio-note">Stable CSV holding ID: <code>{holding.id}</code>. Keep this ID on subsequent account imports to preserve policy references.</p>}
     {imported && holding && <p className="folio-note">This holding was imported as {holding.status} with separate source facts. They are kept unchanged; changing the value clears the imported mark. Import the account snapshot again to update its status or facts.</p>}
@@ -57,7 +110,35 @@ export function HoldingEditor({ document, holding, busy, onSave, onCancel }: {
         <label>Valued on<input required type="date" value={date} disabled={busy} onChange={(event) => setDate(event.target.value)} /></label>
         <label>Symbol or reference (optional)<input maxLength={200} value={symbol} disabled={busy} onChange={(event) => setSymbol(event.target.value)} /></label>
         {kind !== 'cash' && <label>Units (optional)<input inputMode="decimal" value={units} disabled={busy} onChange={(event) => setUnits(event.target.value)} /></label>}
+        {document.buckets.length > 0 && <label className="folio-wide">Goal<select value={bucketId} disabled={busy} onChange={(event) => setBucketId(event.target.value)}><option value="">Not assigned</option>{document.buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.label}</option>)}</select></label>}
       </div>
+      {termAllowed && <fieldset>
+        <legend>Fixed term</legend>
+        <label className="folio-check"><input type="checkbox" checked={hasTerm} disabled={busy} onChange={(event) => setHasTerm(event.target.checked)} />This is a fixed-term product, such as a savings bond or a term deposit</label>
+        {hasTerm && <>
+          <div className="folio-field-grid">
+            <label>Start date<input required type="date" value={issueDate} disabled={busy} onChange={(event) => updateTerm(event.target.value, termCount, termUnit)} /></label>
+            <label>Term<input required inputMode="numeric" maxLength={2} value={termCount} disabled={busy} onChange={(event) => updateTerm(issueDate, event.target.value, termUnit)} /></label>
+            <label>Term unit<select value={termUnit} disabled={busy} onChange={(event) => updateTerm(issueDate, termCount, event.target.value === 'years' ? 'years' : 'months')}><option value="months">Months</option><option value="years">Years</option></select></label>
+            <label>Maturity date<input required type="date" value={maturity} disabled={busy} onChange={(event) => { setMaturity(event.target.value); setMaturityEdited(true); }} /></label>
+            <label>Yearly rate (%)<input required inputMode="decimal" value={rate} disabled={busy} onChange={(event) => setRate(event.target.value)} /></label>
+            <label className="folio-wide">Early exit<select value={earlyExit} disabled={busy} onChange={(event) => setEarlyExit(event.target.value === 'none' ? 'none' : 'days')}><option value="days">Possible within days; interest can be lost</option><option value="none">Not possible before maturity</option></select></label>
+          </div>
+          <label className="folio-check"><input type="checkbox" checked={autoReinvest} disabled={busy} onChange={(event) => setAutoReinvest(event.target.checked)} />Renews automatically at maturity</label>
+          <p className="folio-note">Enter the principal as the current value. The maturity date follows the start date and the term until you change it. folio estimates simple interest from the rate and the term; the payout falls on the next working day after maturity. Your provider's statement is authoritative.</p>
+        </>}
+      </fieldset>}
+      <fieldset>
+        <legend>Currency exposure</legend>
+        <p className="folio-note">Optional. If part of this value is held or invested in another currency, enter that share. For example, an unhedged fund of US shares is about 100% USD; a euro-hedged share class is mostly EUR. folio does not convert currencies.</p>
+        {exposures.map((row) => <div className="folio-field-grid" key={row.key}>
+          <label>Currency code<input required maxLength={3} autoCapitalize="characters" value={row.currency} disabled={busy} onChange={(event) => updateExposure(row.key, { currency: event.target.value })} /></label>
+          <label>Share of the value (%)<input required inputMode="decimal" value={row.share} disabled={busy} onChange={(event) => updateExposure(row.key, { share: event.target.value })} /></label>
+          <label>Amount in that currency (optional)<input inputMode="decimal" value={row.amount} disabled={busy} onChange={(event) => updateExposure(row.key, { amount: event.target.value })} /></label>
+          <button type="button" className="folio-secondary" disabled={busy} aria-label={`Remove the ${row.currency.trim().toUpperCase() || 'new'} currency row`} onClick={() => setExposures(exposures.filter((item) => item.key !== row.key))}>Remove</button>
+        </div>)}
+        {exposures.length < 5 && <div className="folio-actions"><button type="button" className="folio-secondary" disabled={busy} onClick={() => setExposures([...exposures, { key: crypto.randomUUID(), currency: '', share: '100', amount: '' }])}>Add a currency</button></div>}
+      </fieldset>
       {error && <p role="alert" className="folio-error">{error}</p>}
       <div className="folio-actions"><button disabled={busy} type="submit">{busy ? 'Encrypting...' : 'Save holding'}</button><button disabled={busy} type="button" className="folio-secondary" onClick={onCancel}>Cancel</button></div>
     </form>

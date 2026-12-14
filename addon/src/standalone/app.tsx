@@ -7,8 +7,15 @@ import { SnapshotHistory } from './snapshot-history.tsx';
 import { PolicyEditor } from '../components/policy-editor.tsx';
 import { PortfolioReview } from '../components/portfolio-review.tsx';
 import { downloadPrivateFile } from './download.ts';
+import { GoalsBuckets } from './goals-buckets.tsx';
+import { MaturitiesPlans } from './maturities-plans.tsx';
+import { localDate } from '../lib/working-days.ts';
 
-type Section = 'portfolio' | 'policy' | 'history';
+type Section = 'portfolio' | 'goals' | 'maturities' | 'policy' | 'history';
+const SECTIONS: [Section, string][] = [
+  ['portfolio', 'Accounts and holdings'], ['goals', 'Goals and buckets'], ['maturities', 'Maturities and plans'],
+  ['policy', 'Policy and contributions'], ['history', 'Snapshot history'],
+];
 export function StandaloneApp() {
   const [record, setRecord] = useState<SavedPortfolio | null>(null);
   const [documentValue, setDocument] = useState<PortfolioDocument | null>(null);
@@ -113,10 +120,12 @@ export function StandaloneApp() {
     {ready && !documentValue && <WorkspaceGate key={generation} exists={record !== null} busy={busy} onCreate={create} onUnlock={unlock} onRestore={restore} />}
     {documentValue && snapshot && <>
       <nav className="folio-nav" aria-label="Portfolio sections">
-        {(['portfolio', 'policy', 'history'] as const).map((item) => <button key={item} disabled={busy} className="folio-secondary" aria-current={section === item ? 'page' : undefined} onClick={() => { setSection(item); setEditingPolicy(false); setStatus(''); }}>{item === 'portfolio' ? 'Accounts and holdings' : item === 'policy' ? 'Policy and contributions' : 'Snapshot history'}</button>)}
+        {SECTIONS.map(([item, label]) => <button key={item} disabled={busy} className="folio-secondary" aria-current={section === item ? 'page' : undefined} onClick={() => { setSection(item); setEditingPolicy(false); setStatus(''); }}>{label}</button>)}
       </nav>
       <p className="folio-note" role="status" aria-live="polite">{busy ? 'Encrypting and saving locally...' : status || 'Submitted changes are encrypted immediately. Unsubmitted form edits are discarded on lock.'}</p>
       {section === 'portfolio' && <PortfolioManager document={documentValue} busy={busy} onSave={save} />}
+      {section === 'goals' && <GoalsBuckets document={documentValue} busy={busy} today={localDate()} onSave={save} />}
+      {section === 'maturities' && <MaturitiesPlans document={documentValue} busy={busy} today={localDate()} onSave={save} />}
       {section === 'history' && <SnapshotHistory document={documentValue} busy={busy} onSave={save} />}
       {section === 'policy' && (editingPolicy ? <PolicyEditor standalone snapshot={snapshot} policy={documentValue.policy} initialDraft={seedPortfolioPolicy(documentValue)}
         onCancel={() => setEditingPolicy(false)} onSave={async (policy) => { await save({ ...documentValue, policy }); setEditingPolicy(false); }} /> : <>

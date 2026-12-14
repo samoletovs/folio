@@ -8,7 +8,9 @@ Wealthfolio is optional, not required.
 
 folio reviews what you recorded, not what a market feed thinks you hold.
 The default review runs in-browser. Optional explanations use a separate local
-service with consent; neither path places a trade.
+service with consent; neither path places a trade. Planning views read the same
+records; the optional calendar file is the only unencrypted export, and it holds
+dates without amounts.
 
 ```mermaid
 flowchart TD
@@ -18,10 +20,15 @@ flowchart TD
     Ready -->|No| Resolve["Set the policy or resolve missing data"]
     Ready -->|Yes| Review["Review allocation drift; no action required"]
     Review -->|Goal and safeguards allow| Draft["Draft a contribution"]
+    Save --> Plan["Assign goals, record fixed terms and purchase plans"]
+    Plan --> Check["Review goal access, maturities, plan status and currency exposure"]
+    Check -->|Optional| Calendar["Export upcoming dates as a calendar file, without amounts"]
 ```
 
 Follow the [portfolio editor](addon/src/standalone/portfolio-manager.tsx),
-[encrypted storage](addon/src/lib/portfolio-vault.ts) and [policy evaluation](addon/src/lib/evaluation.ts).
+[encrypted storage](addon/src/lib/portfolio-vault.ts), [policy evaluation](addon/src/lib/evaluation.ts),
+[goal buckets](addon/src/lib/buckets.ts), [fixed terms](addon/src/lib/fixed-terms.ts),
+[plans](addon/src/lib/plans.ts) and the [calendar export](addon/src/lib/ics.ts).
 
 ## Run your own folio
 
@@ -61,6 +68,17 @@ currency; folio does not fetch or infer quotes or exchange rates.
   recorded values, **not investment performance returns**.
 - Define a private IPS, classify holdings, review allocation drift and known
   TER, and draft goal-gated, new-cash contributions.
+- Group holdings into goal buckets, such as an emergency reserve or a dated
+  goal. Each bucket shows how quickly its money can be reached, its progress,
+  the monthly saving needed and the months of spending it covers.
+- Record fixed-term savings, such as savings bonds and term deposits, and follow
+  them on a maturity ladder with working-day payout dates and contractual interest.
+- Split a purchase plan into monthly instalments, tick them off as bought or
+  skipped, and keep an optional dip rule against index levels that you enter.
+- Record the share of each holding that is exposed to another currency. Nothing
+  is converted.
+- Export upcoming payouts, instalments and goal dates as an iCalendar file with
+  optional reminders. It never contains amounts.
 - Encrypt the whole workspace in local browser storage and export/restore an
   encrypted backup. No passphrase is persisted.
 - Optionally ask local Ollama to select relevant code-produced explanations,
@@ -82,7 +100,12 @@ saved records, not an unlocked browser or compromised device. Use full-disk
 encryption and trusted browser extensions.
 
 No cloud hosting, brokerage connection, trade execution, tax engine,
-transaction ledger, live prices, or performance-return calculation is included.
+transaction ledger, live prices, currency conversion, or performance-return
+calculation is included. Fixed-term interest is a contractual estimate before
+tax; your provider's statement is authoritative.
+
+The calendar export is plaintext by design, so calendar apps can read it. It
+contains dates and, only if you select it, names. Store it like any other private file.
 
 ## Development and optional Wealthfolio addon
 

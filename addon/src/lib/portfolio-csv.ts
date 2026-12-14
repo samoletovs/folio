@@ -80,6 +80,8 @@ export function previewHoldingsCsv(text: string, accountId: string, baseCurrency
           costMinor: amount('cost'), markMinor: amount('mark'), dividendsMinor: amount('dividends'),
           realizedMinor: amount('realized'), feesMinor: amount('fees'),
         },
+        // The snapshot format has no planning columns; a re-import keeps them from the same holding ID.
+        bucketId: null, fixedTerm: null, currencies: [],
       });
     } catch {
       throw new Error(`CSV row ${line} is invalid. Check its ID, name, kind, status, nonnegative value and facts, date and optional units. No rows were imported.`);

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "kind": "feature",
+  "owner_scope": "Owner request of 2026-12-13: after confirming that the local copy is current, add a bond maturity ladder with a calendar file, then goal buckets, then purchase and dip tracking, then currency exposure.",
+  "inventory_basis": "Every standalone screen that this change adds or alters: the section navigation, the holding editor, the Accounts and holdings page, Goals and buckets, and Maturities and plans with its calendar export. Policy, history and the workspace gate are unchanged.",
+  "surfaces": [
+    {
+      "id": "holding-editor",
+      "entry": "Accounts and holdings, then Add holding or cash, or Update on a holding row",
+      "role": "Owner recording the goal, fixed term and currency exposure of one holding"
+    },
+    {
+      "id": "accounts-holdings",
+      "entry": "Accounts and holdings, the first section after unlocking",
+      "role": "Owner reviewing holdings with goal, fixed-term and currency notes, and the currency exposure summary"
+    },
+    {
+      "id": "goals-buckets",
+      "entry": "Goals and buckets section",
+      "role": "Owner adding goals, assigning holdings and reviewing goal readiness"
+    },
+    {
+      "id": "maturities-plans",
+      "entry": "Maturities and plans section",
+      "role": "Owner following fixed-term payouts, recording instalments and dip readings, and exporting the calendar file"
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "version": 2,
+  "source_commit": "179cd7f4534bb800532c5fb23d226cd1b1a31b62",
+  "brief_sha256": "6a4430d7b90ec4b13557bf496796ec62b23d757e9a870f4608e132c1c240bbfc",
+  "scope_sha256": "ed14637ed68788d349af6254ca3ecdc1096778790ec2d2f367113b2fb67c3dc9",
+  "direction": {
+    "mode": "reuse",
+    "selected": "Implemented folio identity, extended without a new visual direction",
+    "owner_decision": "2026-12-13: the owner asked for a maturity ladder with a calendar file, goal buckets, purchase and dip tracking, and currency exposure. No new visual direction was requested, so the work extends the implemented interface recorded in .impeccable.md."
+  },
+  "author": "GitHub Copilot implementing agent, session 94e5ea2b",
+  "reviewer": "Independent agents in separate contexts: a code-review agent for the source and general-purpose design reviewers for the captures",
+  "review_notes": "Code review of 6633275 found no high-severity issues; its five findings were fixed in da6096b (UTC default for the valuation date, a year-9999 cap on planning dates, a dip-form reset, focus management and label-in-name, committed evidence). Design review of the captures ran in rounds. The first reviewer had no image access and failed closed. The second failed composition (split dates, a clipped early-exit select and six should-fix items), fixed in 2b63867. The third failed composition (truncated goal selects, the phone instalment table), fixed in 7aa7ada. The fourth passed identity, composition and cohesion on 720d071, and later reviews verified the polish in 89a5ebb and 9b24d04 with all three verdicts passing. The final commit 179cd7f changes one sentence in docs/design-goals-maturities.md only, so the captures from 9b24d04 show the same interface. Accepted pre-existing patterns: account names wrap in the holdings table, the Add account button is full width, forms show errors above their actions, and wide tables scroll inside labelled regions without a scroll cue.",
+  "unresolved_findings": [],
+  "checks": {
+    "primary_task": {
+      "status": "pass",
+      "evidence": "A synthetic encrypted backup was restored through the UI in an isolated browser context on 127.0.0.1:4189. Exercised: a goal created by keyboard, a holding assigned to a goal, an overdue instalment recorded as bought, a dip reading that meets the rule, a replaced dip rule with the old peak cleared, and the calendar download (25 events, CRLF only, lines of at most 75 octets, no digits in any summary or description, names only when selected). The holding editor opened with fixed-term and currency details."
+    },
+    "keyboard": {
+      "status": "pass",
+      "evidence": "Tab and Enter only: reached Goals and buckets, opened Add a goal with focus on the editor heading, typed the name and target, submitted with Enter, and focus moved to the new goal heading; Cancel returned focus to Add a goal. An arrow key on a goal select saved the assignment and the select kept focus. Record purchase moved focus to its date field, and saving returned focus to the plan heading. Focus ring: solid 2px rgb(37, 99, 235)."
+    },
+    "responsive": {
+      "status": "pass",
+      "evidence": "Captures at 1280 and 390 CSS px for all four surfaces. Page scroll width equals client width at 320 px on Accounts and holdings, Goals and buckets, and Maturities and plans, and at 390 px with the full instalment table open. Wide tables scroll inside labelled regions; the assignment and instalment lists wrap; the navigation is a two-column grid on phones."
+    },
+    "states": {
+      "status": "pass",
+      "evidence": "Captured: first-use empty goals and maturities with the calendar button disabled, the validation error at desktop and phone width, an expanded goal list with a matured term, and an expanded 12-row instalment table on a phone. Verified: the saved status message, an overdue instalment that clears after recording, the met dip rule, long goal and plan names, and restore over an existing workspace."
+    },
+    "accessibility": {
+      "status": "pass",
+      "evidence": "axe-core 4.11.3 with WCAG 2.0, 2.1 and 2.2 A and AA tags: 0 violations on all 8 surface captures. Measured contrast on white: warning text 6.61:1, body text 16.27:1, primary button text 9.81:1. Accessible names start with the visible text, and editors move focus to their heading."
+    },
+    "performance": {
+      "status": "pass",
+      "evidence": "Section render time from click to the next frame: typical workspace 12, 16 and 21 ms; 150 holdings with 12 goals and 3 plans 104, 127 and 49 ms; 600 holdings with 50 goals and 20 plans of 240 instalments 139, 581 and 188 ms, recorded as a known limit. Encrypted save after recording a purchase: 95 ms. No requests outside 127.0.0.1:4189 and no console errors or warnings."
+    },
+    "visual_intent": {
+      "status": "pass",
+      "evidence": "Reuses the implemented identity in .impeccable.md: system font, thin rules, tabular numerals, #1d4b43 for primary actions and #875000 only for review flags, matured terms and overdue instalments. Figures state their inputs and rounding rules, and the copy avoids advice. Independent reviews passed identity, composition and cohesion on 9b24d04."
+    }
+  },
+  "screenshots": [
+    {
+      "path": "docs/design-evidence/goals-and-maturities/maturities-plans-mobile.png",
+      "sha256": "844482d4a6936054ec22f3dfbae704e7a937a303ddc509ac33dca28ff8477542",
+      "viewport": "mobile"
+    },
+    {
+      "path": "docs/design-evidence/goals-and-maturities/maturities-plans-desktop.png",
+      "sha256": "e2029188cec4e851ce5d808f755986916f36b9ccf383b42c793e89a10b0c1a42",
+      "viewport": "desktop"
+    }
+  ],
+  "coverage": [
+    {
+      "id": "holding-editor",
+      "status": "implemented",
+      "evidence": "Update holding with a wide goal select, the fixed-term fieldset (start, term, unit, maturity, rate, early exit across two columns, renewal) and a currency row; 0 axe violations at both widths; focus moves to the heading on open.",
+      "screenshots": [
+        {
+          "path": "docs/design-evidence/goals-and-maturities/holding-editor-mobile.png",
+          "sha256": "cd0762e32a5b1312162f923aae02d57c07c05638aa67e860093f529cc47ab2e3",
+          "viewport": "mobile"
+        },
+        {
+          "path": "docs/design-evidence/goals-and-maturities/holding-editor-desktop.png",
+          "sha256": "9ef6348241213b0f448588c1457c5858594e38761ad32e2613746089fe288f85",
+          "viewport": "desktop"
+        }
+      ]
+    },
+    {
+      "id": "accounts-holdings",
+      "status": "implemented",
+      "evidence": "Holdings table with the Goal column, fixed-term and matured notes under the name, unbroken dates and values, and the currency summary whose half-up shares total 100.00%; 0 axe violations at both widths.",
+      "screenshots": [
+        {
+          "path": "docs/design-evidence/goals-and-maturities/accounts-holdings-mobile.png",
+          "sha256": "73f4d1c4a23ab483ba997757fe0337783dfba6c8f69c973126371504ddedf4ee",
+          "viewport": "mobile"
+        },
+        {
+          "path": "docs/design-evidence/goals-and-maturities/accounts-holdings-desktop.png",
+          "sha256": "9f7d5a655c67d6fc54e3205daf5f7d84bb3c2d53e46784ab94519ec355f43aaa",
+          "viewport": "desktop"
+        }
+      ]
+    },
+    {
+      "id": "goals-buckets",
+      "status": "implemented",
+      "evidence": "Five goal cards with totals, their inputs, access split and flags, and the assignment list with full goal names; keyboard creation and assignment verified; 0 axe violations at both widths.",
+      "screenshots": [
+        {
+          "path": "docs/design-evidence/goals-and-maturities/goals-buckets-mobile.png",
+          "sha256": "f613a62ff4e7087d718865a273c63600cd277d01b9d41ccf579f78db57343ba5",
+          "viewport": "mobile"
+        },
+        {
+          "path": "docs/design-evidence/goals-and-maturities/goals-buckets-desktop.png",
+          "sha256": "0e6fe805104ec6ac056799f53822f9c36034047852418d5abb8cc0175fb6d1d3",
+          "viewport": "desktop"
+        }
+      ]
+    },
+    {
+      "id": "maturities-plans",
+      "status": "implemented",
+      "evidence": "Ladder with the payout date first and status under the name, monthly payouts with a total row, plan cards with overdue and next instalments, the dip rule and the calendar export; 0 axe violations at both widths.",
+      "screenshots": [
+        {
+          "path": "docs/design-evidence/goals-and-maturities/maturities-plans-mobile.png",
+          "sha256": "844482d4a6936054ec22f3dfbae704e7a937a303ddc509ac33dca28ff8477542",
+          "viewport": "mobile"
+        },
+        {
+          "path": "docs/design-evidence/goals-and-maturities/maturities-plans-desktop.png",
+          "sha256": "e2029188cec4e851ce5d808f755986916f36b9ccf383b42c793e89a10b0c1a42",
+          "viewport": "desktop"
+        }
+      ]
+    }
+  ],
+  "craft": {
+    "identity": {
+      "status": "pass",
+      "evidence": "Final independent review of 9b24d04: system font, thin rules, right-aligned figures and plain notes on all 14 captures; #1d4b43 only on primary actions, #875000 only on flags, overdue and matured notes, and #a5261a only in the validation states."
+    },
+    "composition": {
+      "status": "pass",
+      "evidence": "Final independent review: one column of headed sections; on phones the totals fold to two columns, goal selects stack under each holding, wide tables scroll inside their region, nothing passes the 390 px width, and reach labels and dates stay on one line."
+    },
+    "cohesion": {
+      "status": "pass",
+      "evidence": "Final independent review: the header, five-section navigation, notices, footer and buttons match on every capture; goal cards and the assignment list share one facts line; matured wording and colour match on all four surfaces."
+    }
+  }
+}

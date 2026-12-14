@@ -205,7 +205,7 @@ function PlanCard({ summary, document, busy, today, onPlan, onRemove }: {
     : <div className="folio-row-actions"><button className="folio-secondary" disabled={busy} aria-label={`Undo ${entry.status} instalment due ${entry.dueDate}`} onClick={() => act(() => update(entry.id, { status: 'planned', doneDate: null, boughtMinor: null }), 'The instalment was not changed.')}>Undo</button></div>;
   const statusText = (entry: Instalment) => entry.status === 'planned'
     ? (entry.dueDate < today ? <strong className="folio-warning">Overdue</strong> : 'Planned')
-    : entry.status === 'bought' ? `Bought ${entry.doneDate}` : `Skipped ${entry.doneDate}`;
+    : <>{entry.status === 'bought' ? 'Bought' : 'Skipped'} <span className="folio-nowrap">{entry.doneDate}</span></>;
   const upcoming = [...summary.overdue, ...(summary.next ? [summary.next] : [])];
   return <article className="folio-card" aria-labelledby={headingId}>
     <div className="folio-section-heading"><h3 id={headingId} tabIndex={-1}>{plan.label}</h3>
@@ -230,8 +230,8 @@ function PlanCard({ summary, document, busy, today, onPlan, onRemove }: {
     {error && <p role="alert" className="folio-error">{error}</p>}
     <DipPanel key={plan.dipRule ? `${plan.dipRule.indexLabel}:${plan.dipRule.triggerBps}` : 'none'} summary={summary} busy={busy} today={today} onRule={(dipRule) => onPlan({ ...plan, dipRule })} />
     <details onToggle={(event) => setShowAll(event.currentTarget.open)}><summary>All {plan.instalments.length} instalments</summary>
-      {showAll && <div className="folio-table-wrap" tabIndex={0} role="region" aria-label={`All instalments of ${plan.label}`}><table className="folio-compact"><caption>Planned, bought and skipped instalments</caption><thead><tr><th scope="col">Due</th><th scope="col">Planned</th><th scope="col">Status</th><th scope="col">Invested</th><th scope="col">Change</th></tr></thead><tbody>
-        {[...plan.instalments].sort((left, right) => left.dueDate.localeCompare(right.dueDate)).map((entry) => <tr key={entry.id}><th scope="row">{entry.dueDate}</th><td>{money(entry.plannedMinor)}</td><td>{statusText(entry)}</td><td>{entry.boughtMinor === null ? '' : money(entry.boughtMinor)}</td><td>{actions(entry)}</td></tr>)}
+      {showAll && <div className="folio-table-wrap" tabIndex={0} role="region" aria-label={`All instalments of ${plan.label}`}><table className="folio-instalment-table"><caption>Planned, bought and skipped instalments</caption><thead><tr><th scope="col">Due</th><th scope="col">Planned</th><th scope="col">Status</th><th scope="col">Invested</th><th scope="col">Change</th></tr></thead><tbody>
+        {[...plan.instalments].sort((left, right) => left.dueDate.localeCompare(right.dueDate)).map((entry) => <tr key={entry.id}><th scope="row" className="folio-nowrap">{entry.dueDate}</th><td className="folio-nowrap">{money(entry.plannedMinor)}</td><td>{statusText(entry)}</td><td className="folio-nowrap">{entry.boughtMinor === null ? '' : money(entry.boughtMinor)}</td><td>{actions(entry)}</td></tr>)}
       </tbody></table></div>}
     </details>
   </article>;

@@ -111,10 +111,10 @@ function BucketCard({ status, document, busy, today, onEdit, onRemove }: {
 function PayoutNote({ holding, payout, today, inline = false }: { holding: LocalHolding; payout: string | null; today: string; inline?: boolean }) {
   if (payout === null || holding.fixedTerm === null) return null;
   if (payout < today) {
-    const text = `Matured ${holding.fixedTerm.maturityDate}: update the holding`;
+    const text = <>Matured <span className="folio-nowrap">{holding.fixedTerm.maturityDate}:</span> update the holding</>;
     return inline ? <span className="folio-warning">. {text}</span> : <small className="folio-warning">{text}</small>;
   }
-  return inline ? <>, pays out {payout}</> : <small>Pays out {payout}</small>;
+  return inline ? <>, pays out <span className="folio-nowrap">{payout}</span></> : <small>Pays out <span className="folio-nowrap">{payout}</span></small>;
 }
 
 export function GoalsBuckets({ document, busy, today, onSave }: {
@@ -160,27 +160,27 @@ export function GoalsBuckets({ document, busy, today, onSave }: {
       {overview.buckets.map((status) => <BucketCard key={status.bucket.id} status={status} document={document} busy={busy} today={today} onEdit={() => setEditing(status.bucket)} onRemove={() => { void removeBucket(status.bucket); }} />)}
       {document.buckets.length > 0 && <>
         <p><strong>Not assigned to a goal:</strong> {overview.unassigned.length} {overview.unassigned.length === 1 ? 'holding' : 'holdings'}, {money(overview.unassignedMinor)}</p>
-        <p className="folio-note">The monthly saving assumes deposits at each month end and your assumed return; it is an estimate, not a forecast. Values are your recorded values, not live quotes.</p>
+        <p className="folio-note">Months covered and the share reached are rounded down; the monthly saving is rounded up to the cent. It assumes deposits at each month end and your assumed return, so it is an estimate, not a forecast. Values are your recorded values, not live quotes.</p>
       </>}
     </section>
     {document.buckets.length > 0 && <section aria-labelledby="assign-title">
       <h2 id="assign-title">Assign holdings</h2>
       <p>Each change is saved immediately, encrypted.</p>
-      {current.length === 0 ? <p>No holdings are recorded yet. Add them in Accounts and holdings.</p> : <div className="folio-table-wrap" tabIndex={0} role="region" aria-label="Goal assignments"><table className="folio-compact folio-assign"><caption>Current holdings and their goals</caption><thead><tr><th scope="col">Holding</th><th scope="col">Goal</th><th scope="col">Can be reached</th><th scope="col">Value</th><th scope="col">Account</th></tr></thead><tbody>
+      {current.length === 0 ? <p>No holdings are recorded yet. Add them in Accounts and holdings.</p> : <ul className="folio-assignments" aria-labelledby="assign-title">
         {current.map((holding) => {
           const access = holdingAccess(holding);
           const key = holdingKey(holding.accountId, holding.id);
-          return <tr key={key}><th scope="row">{holding.name}</th>
-            <td><select aria-label={`Goal for ${holding.name}`} aria-disabled={busy || undefined} value={pending?.key === key ? pending.bucketId : holding.bucketId ?? ''} onChange={(event) => {
+          return <li key={key}>
+            <div><strong>{holding.name}</strong><small>{ACCESS_HELD[access.access]} · {money(holding.valueMinor)} · {document.accounts.find((account) => account.id === holding.accountId)?.name}<PayoutNote holding={holding} payout={access.availableDate} today={today} inline /></small></div>
+            <select aria-label={`Goal for ${holding.name}`} aria-disabled={busy || undefined} value={pending?.key === key ? pending.bucketId : holding.bucketId ?? ''} onChange={(event) => {
               if (busy) return;
               const bucketId = event.target.value;
               setPending({ key, bucketId });
               void assign(holding, bucketId).finally(() => setPending(null));
-            }}><option value="">Not assigned</option>{document.buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.label}</option>)}</select></td>
-            <td>{ACCESS_HELD[access.access]}<PayoutNote holding={holding} payout={access.availableDate} today={today} /></td>
-            <td className="folio-nowrap">{money(holding.valueMinor)}</td><td>{document.accounts.find((account) => account.id === holding.accountId)?.name}</td></tr>;
+            }}><option value="">Not assigned</option>{document.buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.label}</option>)}</select>
+          </li>;
         })}
-      </tbody></table></div>}
+      </ul>}
     </section>}
   </>;
 }

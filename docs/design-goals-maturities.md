@@ -58,7 +58,7 @@ Source-bound captures and the independent review are in
 ## Known limits
 
 - Goals and buckets lists every goal in each holding's goal selector. With 600
-  holdings and 50 goals, the screen takes about 1.7 seconds to open; with 150
-  holdings and 12 goals, under 0.2 seconds.
+  holdings and 50 goals, the screen takes about 0.9 seconds to open; with 150
+  holdings and 12 goals, about 0.1 seconds.
 - Payout dates ignore one-off public holidays and Cabinet day transfers.
 - Interest is before tax, and folio does not model early-exit penalties.

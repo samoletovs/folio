@@ -16,8 +16,14 @@ export interface CurrencySummary {
   /** The value not assigned to another currency. */
   baseMinor: number;
   foreign: CurrencyTotal[];
-  /** Foreign exposure as a share of the total, in basis points, rounded down. */
+  /** Foreign exposure as a share of the total, in basis points, rounded half-up. */
   foreignShareBps: number;
+}
+
+/** A part of a total in basis points, rounded half-up; 0 for an empty total. */
+export function shareBps(partMinor: number, totalMinor: number): number {
+  if (totalMinor === 0) return 0;
+  return Number((BigInt(partMinor) * 20_000n + BigInt(totalMinor)) / (2n * BigInt(totalMinor)));
 }
 
 /** Look-through currency exposure from the owner's own shares. No exchange rates are used. */
@@ -42,6 +48,6 @@ export function currencyExposure(document: PortfolioDocument): CurrencySummary {
   const foreignTotal = foreign.reduce((sum, item) => sum + BigInt(item.exposureMinor), 0n);
   return {
     baseCurrency: document.baseCurrency, totalMinor: Number(total), baseMinor: Number(total - foreignTotal), foreign,
-    foreignShareBps: total === 0n ? 0 : Number(foreignTotal * 10_000n / total),
+    foreignShareBps: shareBps(Number(foreignTotal), Number(total)),
   };
 }

@@ -1,4 +1,4 @@
-import { currencyExposure } from '../lib/currency.ts';
+import { currencyExposure, shareBps } from '../lib/currency.ts';
 import { formatBps, formatMoney } from '../lib/money.ts';
 import type { PortfolioDocument } from '../lib/portfolio.ts';
 
@@ -6,7 +6,7 @@ export function CurrencyExposureSummary({ document }: { document: PortfolioDocum
   const summary = currencyExposure(document);
   const base = document.baseCurrency;
   const money = (value: number) => formatMoney(value, base);
-  const share = (value: number) => formatBps(summary.totalMinor === 0 ? 0 : Number(BigInt(value) * 10_000n / BigInt(summary.totalMinor)));
+  const share = (value: number) => formatBps(shareBps(value, summary.totalMinor));
   return <section aria-labelledby="currency-title">
     <h2 id="currency-title">Currency exposure</h2>
     {summary.foreign.length === 0
@@ -19,6 +19,7 @@ export function CurrencyExposureSummary({ document }: { document: PortfolioDocum
             <td>{item.missingAmounts === item.holdings ? 'Not reported' : formatMoney(item.reportedMinor, item.currency)}{item.missingAmounts > 0 && item.missingAmounts < item.holdings && <small>{item.missingAmounts} {item.missingAmounts === 1 ? 'holding has' : 'holdings have'} no reported amount</small>}</td></tr>)}
           <tr><th scope="row">{base}<small>Not assigned to another currency</small></th><td>{money(summary.baseMinor)}</td><td>{share(summary.baseMinor)}</td><td></td></tr>
         </tbody></table></div>
+        <p className="folio-note">Values are rounded down to the minor unit per holding, so they add up to the recorded total exactly. Shares are rounded to the nearest 0.01 percentage point, so they may not add up to exactly 100%.</p>
       </>}
   </section>;
 }

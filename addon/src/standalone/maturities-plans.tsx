@@ -13,7 +13,7 @@ import { useFocusAfterRender } from './focus.ts';
 const termText = (months: number) => months > 12 ? `${months / 12} years` : `${months} ${months === 1 ? 'month' : 'months'}`;
 const monthName = (month: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01T00:00:00Z`));
 function stateText(row: LadderRow) {
-  if (row.state === 'matured') return 'Matured: update the holding';
+  if (row.state === 'matured') return `Matured ${row.term.maturityDate}: update the holding`;
   if (row.daysToPayout === 0) return 'Pays out today';
   if (row.state === 'due-soon') return `Pays out in ${row.daysToPayout} ${row.daysToPayout === 1 ? 'day' : 'days'}`;
   return 'Running';
@@ -36,21 +36,22 @@ function Ladder({ document, today }: { document: PortfolioDocument; today: strin
     {ladder.rows.length === 0 ? <p>No fixed terms are recorded. To add one, update a holding in Accounts and holdings and complete its fixed-term details.</p> : <>
       <dl className="folio-totals">
         <div><dt>Principal in fixed terms</dt><dd>{money(ladder.principalMinor)}</dd></div>
-        <div><dt>Interest still to be paid</dt><dd>{money(ladder.upcomingInterestMinor)}</dd></div>
+        <div><dt>Interest still to be paid</dt><dd>{money(ladder.upcomingInterestMinor)}<small>Excludes matured terms and interest already paid</small></dd></div>
         <div><dt>Payouts in the next {DUE_SOON_DAYS} days</dt><dd>{ladder.dueSoon}</dd></div>
         <div><dt>Matured, not yet recorded</dt><dd>{ladder.matured}</dd></div>
       </dl>
       {ladder.matured > 0 && <p className="folio-warning">A matured term still shows its old dates. Update the holding: enter the renewed term, or change it to the cash balance that you received.</p>}
-      <div className="folio-table-wrap" tabIndex={0} role="region" aria-label="Fixed-term ladder; scroll horizontally for all columns"><table><caption>Fixed terms by payout date</caption><thead><tr><th scope="col">Holding</th><th scope="col">Pays out</th><th scope="col">Status</th><th scope="col">Principal</th><th scope="col">Interest</th><th scope="col">Yearly rate</th><th scope="col">Term</th><th scope="col">Matures</th><th scope="col">Account</th></tr></thead><tbody>
+      <div className="folio-table-wrap" tabIndex={0} role="region" aria-label="Fixed-term ladder; scroll horizontally for all columns"><table><caption>Fixed terms by payout date</caption><thead><tr><th scope="col">Holding</th><th scope="col">Pays out</th><th scope="col">Principal</th><th scope="col">Interest over the term</th><th scope="col">Yearly rate</th><th scope="col">Term</th><th scope="col">Matures</th><th scope="col">Account</th></tr></thead><tbody>
         {ladder.rows.map((row) => <tr key={holdingKey(row.holding.accountId, row.holding.id)}>
           <th scope="row">{row.holding.name}
+            {row.state === 'matured' && <small className="folio-warning"><strong>{stateText(row)}</strong></small>}
+            {row.state === 'due-soon' && <small><strong>{stateText(row)}</strong></small>}
             {row.term.autoReinvest && <small>Renews automatically</small>}
             {row.term.earlyExit === 'none' && <small>No early exit</small>}
             {!row.termMatches && <small className="folio-warning">The dates do not span {termText(row.term.termMonths)}. Check the term; the interest may be wrong.</small>}
           </th>
           <td className="folio-nowrap">{row.payoutDate}</td>
-          <td>{row.state === 'running' ? stateText(row) : <strong className="folio-warning">{stateText(row)}</strong>}</td>
-          <td>{money(row.holding.valueMinor)}</td><td>{money(row.interestMinor)}{row.payments.length > 1 && <small>Paid yearly</small>}</td>
+          <td className="folio-nowrap">{money(row.holding.valueMinor)}</td><td className="folio-nowrap">{money(row.interestMinor)}{row.payments.length > 1 && <small>Paid yearly</small>}</td>
           <td>{formatBps(row.term.rateBps)}</td><td className="folio-nowrap">{termText(row.term.termMonths)}</td>
           <td className="folio-nowrap">{row.term.maturityDate}</td><td>{accountName(row.holding.accountId)}</td>
         </tr>)}
@@ -59,7 +60,7 @@ function Ladder({ document, today }: { document: PortfolioDocument; today: strin
         <h3 className="folio-subheading">Payouts by month</h3>
         <div className="folio-table-wrap" tabIndex={0} role="region" aria-label="Payouts by month"><table className="folio-compact"><caption>Upcoming principal and interest</caption><thead><tr><th scope="col">Month</th><th scope="col">Principal back</th><th scope="col">Interest</th></tr></thead><tbody>
           {ladder.months.map((month) => <tr key={month.month}><th scope="row">{monthName(month.month)}</th><td>{money(month.principalMinor)}</td><td>{money(month.interestMinor)}</td></tr>)}
-        </tbody></table></div>
+        </tbody><tfoot><tr><th scope="row">Total</th><td>{money(ladder.months.reduce((sum, month) => sum + month.principalMinor, 0))}</td><td>{money(ladder.upcomingInterestMinor)}</td></tr></tfoot></table></div>
       </>}
       <p className="folio-note">Interest is simple contractual interest from the rate and the term that you entered, before tax, rounded to the cent. Terms over 12 months pay the yearly rate once a year. A payout on a weekend or a Latvian public holiday moves to the next working day; one-off holidays are not included. Your provider's statement is authoritative.</p>
     </>}
@@ -250,7 +251,7 @@ function CalendarExport({ document, today }: { document: PortfolioDocument; toda
     </div>
     <label className="folio-check"><input type="checkbox" checked={includeNames} onChange={(event) => setIncludeNames(event.target.checked)} />Include holding, plan and goal names</label>
     <p className="folio-note">The calendar file is not encrypted. It contains dates and, only if you select it, names. It never contains amounts.</p>
-    <div className="folio-actions"><button disabled={events.length === 0} onClick={() => downloadPrivateFile(buildCalendar(events, reminderDays), 'folio-dates.ics', 'text/calendar')}>Download calendar file</button><span className="folio-note">{events.length === 0 ? 'No upcoming dates.' : `${events.length} upcoming ${events.length === 1 ? 'date' : 'dates'}.`}</span></div>
+    <div className="folio-actions folio-spaced"><button disabled={events.length === 0} onClick={() => downloadPrivateFile(buildCalendar(events, reminderDays), 'folio-dates.ics', 'text/calendar')}>Download calendar file</button><span className="folio-note">{events.length === 0 ? 'No upcoming dates.' : `${events.length} upcoming ${events.length === 1 ? 'date' : 'dates'}.`}</span></div>
   </section>;
 }
 

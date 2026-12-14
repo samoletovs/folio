@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { bucketOverview, holdingAccess, type BucketFlag, type BucketStatus } from '../lib/buckets.ts';
 import { bpsToPercentText, percentToBps } from '../lib/decimal.ts';
-import { formatMoney, parseAmount } from '../lib/money.ts';
+import { formatBps, formatMoney, parseAmount } from '../lib/money.ts';
 import { isAccessLevel, type AccessLevel, type Bucket, type LocalHolding, type PortfolioDocument } from '../lib/portfolio.ts';
 import { holdingKey } from '../types/index.ts';
 import { editableAmount } from './amounts.ts';
@@ -56,7 +56,7 @@ function BucketEditor({ document, bucket, busy, onSave, onCancel }: {
   }
   return <section className="folio-editor" aria-labelledby="bucket-editor-title">
     <h2 id="bucket-editor-title" ref={heading} tabIndex={-1}>{bucket ? 'Update goal' : 'Add a goal'}</h2>
-    <p>A goal bucket gives money a purpose, such as an emergency reserve or a dated goal. Then assign holdings to it.</p>
+    <p>A goal groups holdings by what the money is for, such as an emergency reserve or a dated purchase. Then assign holdings to it.</p>
     <form className="folio-stack" onSubmit={submit}>
       <div className="folio-edit-row">
         <label>Name<input required maxLength={200} value={label} disabled={busy} onChange={(event) => setLabel(event.target.value)} /></label>
@@ -77,32 +77,44 @@ function BucketEditor({ document, bucket, busy, onSave, onCancel }: {
   </section>;
 }
 
-function BucketCard({ status, document, busy, onEdit, onRemove }: {
-  status: BucketStatus; document: PortfolioDocument; busy: boolean; onEdit: () => void; onRemove: () => void;
+function BucketCard({ status, document, busy, today, onEdit, onRemove }: {
+  status: BucketStatus; document: PortfolioDocument; busy: boolean; today: string; onEdit: () => void; onRemove: () => void;
 }) {
   const money = (value: number) => formatMoney(value, document.baseCurrency);
   const { bucket } = status;
   const headingId = `bucket-${bucket.id}`;
+  const assumption = bucket.returnBps ? `assuming ${formatBps(bucket.returnBps)} a year` : 'with no assumed return';
   return <article className="folio-card" aria-labelledby={headingId}>
     <div className="folio-section-heading">
-      <div><h3 id={headingId} tabIndex={-1}>{bucket.label}</h3><p className="folio-note">Money needed: {ACCESS_NEEDED[bucket.access].toLowerCase()}{bucket.targetDate && `. Goal date ${bucket.targetDate}`}</p></div>
+      <h3 id={headingId} tabIndex={-1}>{bucket.label}</h3>
       <div className="folio-row-actions"><button className="folio-secondary" disabled={busy} onClick={onEdit} aria-label={`Update ${bucket.label}`}>Update</button><button className="folio-secondary" disabled={busy} onClick={onRemove} aria-label={`Remove ${bucket.label}`}>Remove</button></div>
     </div>
+    <p className="folio-note">Money needed: {ACCESS_NEEDED[bucket.access].toLowerCase()}{bucket.targetDate && `. Goal date ${bucket.targetDate}`}</p>
     <dl className="folio-totals">
       <div><dt>Assigned</dt><dd>{money(status.fundedMinor)}</dd></div>
       {bucket.targetMinor !== null && <div><dt>Target</dt><dd>{money(bucket.targetMinor)}<small>{status.progressPercent}% reached</small></dd></div>}
-      {status.gapMinor !== null && status.gapMinor > 0 && <div><dt>Still needed</dt><dd>{money(status.gapMinor)}{status.monthlySavingMinor === 0 && <small>The assumed return closes this by the goal date</small>}</dd></div>}
-      {status.monthlySavingMinor !== null && status.monthlySavingMinor > 0 && <div><dt>Saving needed each month</dt><dd>{money(status.monthlySavingMinor)}<small>for {status.monthsToTarget} months</small></dd></div>}
-      {status.coverTenths !== null && <div><dt>Months of spending covered</dt><dd>{tenths(status.coverTenths)}</dd></div>}
+      {status.gapMinor !== null && status.gapMinor > 0 && <div><dt>Still needed</dt><dd>{money(status.gapMinor)}{status.monthlySavingMinor === 0 && bucket.returnBps !== null && <small>Your assumed {formatBps(bucket.returnBps)} a year closes this by the goal date; it is not a forecast</small>}</dd></div>}
+      {status.monthlySavingMinor !== null && status.monthlySavingMinor > 0 && <div><dt>Saving needed each month</dt><dd>{money(status.monthlySavingMinor)}<small>for {status.monthsToTarget} months, {assumption}</small></dd></div>}
+      {status.coverTenths !== null && bucket.monthlySpendMinor !== null && <div><dt>Months of spending covered</dt><dd>{tenths(status.coverTenths)}<small>at {money(bucket.monthlySpendMinor)} a month, from money reachable within days</small></dd></div>}
     </dl>
     <p>Available the same day: {money(status.instantMinor)}. Within days: {money(status.daysMinor)}. Locked: {money(status.lockedMinor)}.</p>
     {status.flags.length > 0 && <ul className="folio-warning">{status.flags.map((flag) => <li key={flag}>{FLAG_TEXT[flag]}</li>)}</ul>}
     {status.lines.length === 0
       ? <p className="folio-note">No holdings are assigned yet. Assign them below.</p>
       : <details><summary>{status.lines.length} {status.lines.length === 1 ? 'holding' : 'holdings'} in this goal</summary><ul>{status.lines.map((line) => <li key={holdingKey(line.holding.accountId, line.holding.id)}>
-        {line.holding.name}: {money(line.holding.valueMinor)}, {ACCESS_HELD[line.access.access].toLowerCase()}{line.access.availableDate && `, pays out ${line.access.availableDate}`}
+        {line.holding.name}: {money(line.holding.valueMinor)}, {ACCESS_HELD[line.access.access].toLowerCase()}<PayoutNote holding={line.holding} payout={line.access.availableDate} today={today} inline />
       </li>)}</ul></details>}
   </article>;
+}
+
+/** A fixed term's payout date, or a matured warning once that date has passed. */
+function PayoutNote({ holding, payout, today, inline = false }: { holding: LocalHolding; payout: string | null; today: string; inline?: boolean }) {
+  if (payout === null || holding.fixedTerm === null) return null;
+  if (payout < today) {
+    const text = `Matured ${holding.fixedTerm.maturityDate}: update the holding`;
+    return inline ? <span className="folio-warning">. {text}</span> : <small className="folio-warning">{text}</small>;
+  }
+  return inline ? <>, pays out {payout}</> : <small>Pays out {payout}</small>;
 }
 
 export function GoalsBuckets({ document, busy, today, onSave }: {
@@ -141,27 +153,32 @@ export function GoalsBuckets({ document, busy, today, onSave }: {
   if (editing !== null) return <BucketEditor document={document} bucket={editing === 'new' ? null : editing} busy={busy} onSave={saveBucket} onCancel={() => closeEditor(editing === 'new' ? 'goals-add' : `bucket-${editing.id}`)} />;
   return <>
     <section aria-labelledby="goals-title">
-      <div className="folio-section-heading"><div><h2 id="goals-title">Goals and buckets</h2><p>Give your money a purpose. folio compares how quickly each goal's money can be reached with when the goal needs it.</p></div>
+      <div className="folio-section-heading"><div><h2 id="goals-title">Goals and buckets</h2><p>Group holdings by what the money is for. folio compares how quickly each goal's money can be reached with when the goal needs it.</p></div>
         <div className="folio-actions"><button id="goals-add" disabled={busy || document.buckets.length >= 50} onClick={() => setEditing('new')}>Add a goal</button></div></div>
       {error && <p className="folio-error" role="alert">{error}</p>}
-      {document.buckets.length === 0 && <p>No goals yet. Start with an emergency reserve that you can reach the same day, then add dated goals.</p>}
-      {overview.buckets.map((status) => <BucketCard key={status.bucket.id} status={status} document={document} busy={busy} onEdit={() => setEditing(status.bucket)} onRemove={() => { void removeBucket(status.bucket); }} />)}
-      {document.buckets.length > 0 && <p className="folio-note">Not assigned to a goal: {overview.unassigned.length} {overview.unassigned.length === 1 ? 'holding' : 'holdings'}, {money(overview.unassignedMinor)}. The monthly saving assumes deposits at each month end and your assumed return; it is an estimate. Values are your recorded values, not live quotes.</p>}
+      {document.buckets.length === 0 && <p>No goals yet. Add a goal, such as an emergency reserve or a dated purchase, then assign holdings to it.</p>}
+      {overview.buckets.map((status) => <BucketCard key={status.bucket.id} status={status} document={document} busy={busy} today={today} onEdit={() => setEditing(status.bucket)} onRemove={() => { void removeBucket(status.bucket); }} />)}
+      {document.buckets.length > 0 && <>
+        <p><strong>Not assigned to a goal:</strong> {overview.unassigned.length} {overview.unassigned.length === 1 ? 'holding' : 'holdings'}, {money(overview.unassignedMinor)}</p>
+        <p className="folio-note">The monthly saving assumes deposits at each month end and your assumed return; it is an estimate, not a forecast. Values are your recorded values, not live quotes.</p>
+      </>}
     </section>
     {document.buckets.length > 0 && <section aria-labelledby="assign-title">
       <h2 id="assign-title">Assign holdings</h2>
       <p>Each change is saved immediately, encrypted.</p>
-      {current.length === 0 ? <p>No holdings are recorded yet. Add them in Accounts and holdings.</p> : <div className="folio-table-wrap" tabIndex={0} role="region" aria-label="Goal assignments; scroll horizontally for all columns"><table><caption>Current holdings and their goals</caption><thead><tr><th scope="col">Holding</th><th scope="col">Account</th><th scope="col">Value</th><th scope="col">Can be reached</th><th scope="col">Goal</th></tr></thead><tbody>
+      {current.length === 0 ? <p>No holdings are recorded yet. Add them in Accounts and holdings.</p> : <div className="folio-table-wrap" tabIndex={0} role="region" aria-label="Goal assignments"><table className="folio-compact folio-assign"><caption>Current holdings and their goals</caption><thead><tr><th scope="col">Holding</th><th scope="col">Goal</th><th scope="col">Can be reached</th><th scope="col">Value</th><th scope="col">Account</th></tr></thead><tbody>
         {current.map((holding) => {
           const access = holdingAccess(holding);
           const key = holdingKey(holding.accountId, holding.id);
-          return <tr key={key}><th scope="row">{holding.name}</th><td>{document.accounts.find((account) => account.id === holding.accountId)?.name}</td><td>{money(holding.valueMinor)}</td><td>{ACCESS_HELD[access.access]}{access.availableDate && <small>Pays out {access.availableDate}</small>}</td>
+          return <tr key={key}><th scope="row">{holding.name}</th>
             <td><select aria-label={`Goal for ${holding.name}`} aria-disabled={busy || undefined} value={pending?.key === key ? pending.bucketId : holding.bucketId ?? ''} onChange={(event) => {
               if (busy) return;
               const bucketId = event.target.value;
               setPending({ key, bucketId });
               void assign(holding, bucketId).finally(() => setPending(null));
-            }}><option value="">Not assigned</option>{document.buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.label}</option>)}</select></td></tr>;
+            }}><option value="">Not assigned</option>{document.buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.label}</option>)}</select></td>
+            <td>{ACCESS_HELD[access.access]}<PayoutNote holding={holding} payout={access.availableDate} today={today} /></td>
+            <td className="folio-nowrap">{money(holding.valueMinor)}</td><td>{document.accounts.find((account) => account.id === holding.accountId)?.name}</td></tr>;
         })}
       </tbody></table></div>}
     </section>}

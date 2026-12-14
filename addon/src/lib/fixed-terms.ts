@@ -104,6 +104,11 @@ export function maturityLadder(document: PortfolioDocument, today: string): Matu
   };
 }
 
+/** The day the money arrives: the maturity date, moved to the next working day. */
+export function payoutDate(term: Pick<FixedTerm, 'maturityDate'>): string {
+  return nextWorkingDay(term.maturityDate);
+}
+
 /** The usual maturity for a new term: the issue date plus the term, clamped to the month end. */
 export function defaultMaturity(issueDate: string, termMonths: number): string {
   return addMonths(issueDate, termMonths);

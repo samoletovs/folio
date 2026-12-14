@@ -49,7 +49,7 @@ change the holding value used for allocation and IPS review.
 
 ## Goals and buckets
 
-A goal bucket gives money a purpose. Each bucket records a name, how quickly its
+A goal bucket groups holdings by what the money is for. Each bucket records a name, how quickly its
 money is needed (the same day, within a few days, or able to stay locked), and
 optional figures: a target amount, a goal date, the monthly spending it covers,
 and an assumed yearly return. Assign each holding to at most one bucket, in the
@@ -121,8 +121,9 @@ For each holding, record up to five other currencies, the share of the holding's
 value exposed to each (at most 100% in total), and optionally the amount reported
 in that currency. **Accounts and holdings** then shows the base-currency value
 exposed to each currency, rounded down per holding, and the remainder that stays
-in the base currency. The two always add up to the recorded total. Amounts
-reported in another currency are summed in that currency and never converted;
+in the base currency. The two always add up to the recorded total. Shares of the
+total are rounded half-up to 0.01 percentage points, so they may not add up to
+exactly 100%. Amounts reported in another currency are summed in that currency and never converted;
 folio fetches no exchange rates.
 
 ## Calendar export

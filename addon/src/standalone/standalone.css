@@ -13,6 +13,13 @@ body { margin: 0; }
 .folio .folio-field-grid > .folio-actions { grid-column: 1 / -1; }
 .folio .folio-field-grid > button { justify-self: start; }
 .folio .folio-field-grid + .folio-check { margin-top: 1rem; }
+.folio fieldset > .folio-actions, .folio .folio-spaced { margin-top: 1rem; }
+@media (min-width: 40rem) { .folio .folio-field-grid > .folio-wide { grid-column: span 2; } }
+/* On phones, a fixed grid keeps the section buttons from reflowing when the selected one turns bold. */
+@media (max-width: 700px) { .folio .folio-nav { display: grid; grid-template-columns: 1fr 1fr; } }
+.folio .folio-assign select { min-width: 9rem; }
+/* Phones keep the assignment task (holding and goal); the goal cards above show reach and value. */
+@media (max-width: 40rem) { .folio .folio-assign tr > :nth-child(n+3) { display: none; } }
 .folio .folio-subheading { margin-top: 2rem; }
 .folio table.folio-compact { min-width: 0; }
 .folio .folio-compact .folio-row-actions { flex-wrap: wrap; }

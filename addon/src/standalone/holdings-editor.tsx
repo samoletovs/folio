@@ -110,7 +110,7 @@ export function HoldingEditor({ document, holding, busy, onSave, onCancel }: {
         <label>Valued on<input required type="date" value={date} disabled={busy} onChange={(event) => setDate(event.target.value)} /></label>
         <label>Symbol or reference (optional)<input maxLength={200} value={symbol} disabled={busy} onChange={(event) => setSymbol(event.target.value)} /></label>
         {kind !== 'cash' && <label>Units (optional)<input inputMode="decimal" value={units} disabled={busy} onChange={(event) => setUnits(event.target.value)} /></label>}
-        {document.buckets.length > 0 && <label>Goal bucket<select value={bucketId} disabled={busy} onChange={(event) => setBucketId(event.target.value)}><option value="">Not assigned</option>{document.buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.label}</option>)}</select></label>}
+        {document.buckets.length > 0 && <label>Goal<select value={bucketId} disabled={busy} onChange={(event) => setBucketId(event.target.value)}><option value="">Not assigned</option>{document.buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.label}</option>)}</select></label>}
       </div>
       {termAllowed && <fieldset>
         <legend>Fixed term</legend>
@@ -122,15 +122,15 @@ export function HoldingEditor({ document, holding, busy, onSave, onCancel }: {
             <label>Term unit<select value={termUnit} disabled={busy} onChange={(event) => updateTerm(issueDate, termCount, event.target.value === 'years' ? 'years' : 'months')}><option value="months">Months</option><option value="years">Years</option></select></label>
             <label>Maturity date<input required type="date" value={maturity} disabled={busy} onChange={(event) => { setMaturity(event.target.value); setMaturityEdited(true); }} /></label>
             <label>Yearly rate (%)<input required inputMode="decimal" value={rate} disabled={busy} onChange={(event) => setRate(event.target.value)} /></label>
-            <label>Early exit<select value={earlyExit} disabled={busy} onChange={(event) => setEarlyExit(event.target.value === 'none' ? 'none' : 'days')}><option value="days">Possible within days; interest can be lost</option><option value="none">Not possible before maturity</option></select></label>
+            <label className="folio-wide">Early exit<select value={earlyExit} disabled={busy} onChange={(event) => setEarlyExit(event.target.value === 'none' ? 'none' : 'days')}><option value="days">Possible within days; interest can be lost</option><option value="none">Not possible before maturity</option></select></label>
           </div>
           <label className="folio-check"><input type="checkbox" checked={autoReinvest} disabled={busy} onChange={(event) => setAutoReinvest(event.target.checked)} />Renews automatically at maturity</label>
-          <p className="folio-note">Enter the principal as the current value. folio estimates simple interest from the rate and the term, and moves the payout to the next working day. Your provider's statement is authoritative.</p>
+          <p className="folio-note">Enter the principal as the current value. The maturity date follows the start date and the term until you change it. folio estimates simple interest from the rate and the term; the payout falls on the next working day after maturity. Your provider's statement is authoritative.</p>
         </>}
       </fieldset>}
       <fieldset>
         <legend>Currency exposure</legend>
-        <p className="folio-note">Optional. If part of this value is held or invested in another currency, enter that share. For example, a fund of US shares is 100% USD. folio does not convert currencies.</p>
+        <p className="folio-note">Optional. If part of this value is held or invested in another currency, enter that share. For example, an unhedged fund of US shares is about 100% USD; a euro-hedged share class is mostly EUR. folio does not convert currencies.</p>
         {exposures.map((row) => <div className="folio-field-grid" key={row.key}>
           <label>Currency code<input required maxLength={3} autoCapitalize="characters" value={row.currency} disabled={busy} onChange={(event) => updateExposure(row.key, { currency: event.target.value })} /></label>
           <label>Share of the value (%)<input required inputMode="decimal" value={row.share} disabled={busy} onChange={(event) => updateExposure(row.key, { share: event.target.value })} /></label>

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { bpsToPercentText, percentToBps } from '../lib/decimal.ts';
 import { defaultMaturity } from '../lib/fixed-terms.ts';
 import { formatMoney, parseAmount } from '../lib/money.ts';
@@ -34,7 +34,7 @@ export function HoldingEditor({ document, holding, busy, onSave, onCancel }: {
   const [symbol, setSymbol] = useState(holding?.symbol ?? '');
   const [kind, setKind] = useState<LocalHolding['kind']>(holding?.kind ?? 'security');
   const [value, setValue] = useState(holding ? editableAmount(holding.valueMinor, document.baseCurrency) : '');
-  const [date, setDate] = useState(holding?.asOfDate ?? today);
+  const [date, setDate] = useState(holding?.asOfDate ?? new Date().toISOString().slice(0, 10));
   const [units, setUnits] = useState(holding?.units ?? '');
   const [bucketId, setBucketId] = useState(holding?.bucketId ?? '');
   const [hasTerm, setHasTerm] = useState(term !== null);
@@ -52,6 +52,9 @@ export function HoldingEditor({ document, holding, busy, onSave, onCancel }: {
   })));
   const [error, setError] = useState('');
   const termAllowed = kind === 'security' || kind === 'cash';
+  // The editor replaces the page, so keyboard focus moves to its heading.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
   // Until the maturity date is edited by hand, it follows the start date and the term.
   function updateTerm(nextIssue: string, nextCount: string, nextUnit: TermUnit) {
     setIssueDate(nextIssue); setTermCount(nextCount); setTermUnit(nextUnit);
@@ -89,7 +92,7 @@ export function HoldingEditor({ document, holding, busy, onSave, onCancel }: {
   }
   const imported = holding !== null && (holding.status !== 'open' || Object.values(holding.facts).some((fact) => fact !== null));
   return <section className="folio-editor">
-    <h2>{holding ? 'Update holding' : 'Add a holding or cash balance'}</h2>
+    <h2 ref={heading} tabIndex={-1}>{holding ? 'Update holding' : 'Add a holding or cash balance'}</h2>
     <p>Enter its total current value in {document.baseCurrency}, as reported by your statement or manual valuation. Units are descriptive only; no prices or exchange rates are fetched.</p>
     {holding && <p className="folio-note">Stable CSV holding ID: <code>{holding.id}</code>. Keep this ID on subsequent account imports to preserve policy references.</p>}
     {imported && holding && <p className="folio-note">This holding was imported as {holding.status} with separate source facts. They are kept unchanged; changing the value clears the imported mark. Import the account snapshot again to update its status or facts.</p>}

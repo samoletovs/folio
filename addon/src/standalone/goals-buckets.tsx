@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { bucketOverview, holdingAccess, type BucketFlag, type BucketStatus } from '../lib/buckets.ts';
 import { bpsToPercentText, percentToBps } from '../lib/decimal.ts';
 import { formatMoney, parseAmount } from '../lib/money.ts';
 import { isAccessLevel, type AccessLevel, type Bucket, type LocalHolding, type PortfolioDocument } from '../lib/portfolio.ts';
 import { holdingKey } from '../types/index.ts';
 import { editableAmount } from './amounts.ts';
+import { useFocusAfterRender } from './focus.ts';
 
 export const ACCESS_NEEDED: Record<AccessLevel, string> = { instant: 'The same day', days: 'Within a few days', locked: 'Can stay locked' };
 export const ACCESS_HELD: Record<AccessLevel, string> = { instant: 'Same day', days: 'Within days', locked: 'Locked' };
@@ -30,6 +31,8 @@ function BucketEditor({ document, bucket, busy, onSave, onCancel }: {
   const [spend, setSpend] = useState(bucket?.monthlySpendMinor ? editableAmount(bucket.monthlySpendMinor, currency) : '');
   const [returnRate, setReturnRate] = useState(bucket?.returnBps === null || bucket?.returnBps === undefined ? '' : bpsToPercentText(bucket.returnBps));
   const [error, setError] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { heading.current?.focus(); }, []);
   const amount = (text: string, field: string) => {
     if (!text.trim()) return null;
     const value = parseAmount(text.trim(), currency);
@@ -52,7 +55,7 @@ function BucketEditor({ document, bucket, busy, onSave, onCancel }: {
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'The goal was not saved.'); }
   }
   return <section className="folio-editor" aria-labelledby="bucket-editor-title">
-    <h2 id="bucket-editor-title">{bucket ? 'Update goal' : 'Add a goal'}</h2>
+    <h2 id="bucket-editor-title" ref={heading} tabIndex={-1}>{bucket ? 'Update goal' : 'Add a goal'}</h2>
     <p>A goal bucket gives money a purpose, such as an emergency reserve or a dated goal. Then assign holdings to it.</p>
     <form className="folio-stack" onSubmit={submit}>
       <div className="folio-edit-row">
@@ -82,13 +85,13 @@ function BucketCard({ status, document, busy, onEdit, onRemove }: {
   const headingId = `bucket-${bucket.id}`;
   return <article className="folio-card" aria-labelledby={headingId}>
     <div className="folio-section-heading">
-      <div><h3 id={headingId}>{bucket.label}</h3><p className="folio-note">Money needed: {ACCESS_NEEDED[bucket.access].toLowerCase()}{bucket.targetDate && `. Goal date ${bucket.targetDate}`}</p></div>
+      <div><h3 id={headingId} tabIndex={-1}>{bucket.label}</h3><p className="folio-note">Money needed: {ACCESS_NEEDED[bucket.access].toLowerCase()}{bucket.targetDate && `. Goal date ${bucket.targetDate}`}</p></div>
       <div className="folio-row-actions"><button className="folio-secondary" disabled={busy} onClick={onEdit} aria-label={`Update ${bucket.label}`}>Update</button><button className="folio-secondary" disabled={busy} onClick={onRemove} aria-label={`Remove ${bucket.label}`}>Remove</button></div>
     </div>
     <dl className="folio-totals">
       <div><dt>Assigned</dt><dd>{money(status.fundedMinor)}</dd></div>
       {bucket.targetMinor !== null && <div><dt>Target</dt><dd>{money(bucket.targetMinor)}<small>{status.progressPercent}% reached</small></dd></div>}
-      {status.gapMinor !== null && status.gapMinor > 0 && <div><dt>Still needed</dt><dd>{money(status.gapMinor)}</dd></div>}
+      {status.gapMinor !== null && status.gapMinor > 0 && <div><dt>Still needed</dt><dd>{money(status.gapMinor)}{status.monthlySavingMinor === 0 && <small>The assumed return closes this by the goal date</small>}</dd></div>}
       {status.monthlySavingMinor !== null && status.monthlySavingMinor > 0 && <div><dt>Saving needed each month</dt><dd>{money(status.monthlySavingMinor)}<small>for {status.monthsToTarget} months</small></dd></div>}
       {status.coverTenths !== null && <div><dt>Months of spending covered</dt><dd>{tenths(status.coverTenths)}</dd></div>}
     </dl>
@@ -107,13 +110,18 @@ export function GoalsBuckets({ document, busy, today, onSave }: {
 }) {
   const [editing, setEditing] = useState<Bucket | 'new' | null>(null);
   const [error, setError] = useState('');
+  // The chosen goal shows while its save runs; selects stay focusable so keyboard users keep their place.
+  const [pending, setPending] = useState<{ key: string; bucketId: string } | null>(null);
+  const focusLater = useFocusAfterRender();
   const overview = bucketOverview(document, today);
   const money = (value: number) => formatMoney(value, document.baseCurrency);
   const current = document.holdings.filter((holding) => holding.status !== 'sold');
+  // Closing the editor returns keyboard focus to the saved goal, or to the control that opened it.
+  const closeEditor = (target: string) => { setEditing(null); focusLater(target); };
   async function saveBucket(bucket: Bucket) {
     const exists = document.buckets.some((item) => item.id === bucket.id);
     await onSave({ ...document, buckets: exists ? document.buckets.map((item) => item.id === bucket.id ? bucket : item) : [...document.buckets, bucket] });
-    setEditing(null);
+    closeEditor(`bucket-${bucket.id}`);
   }
   async function removeBucket(bucket: Bucket) {
     if (!window.confirm(`Remove the goal "${bucket.label}"? Its holdings stay and become unassigned.`)) return;
@@ -121,6 +129,7 @@ export function GoalsBuckets({ document, busy, today, onSave }: {
     try {
       await onSave({ ...document, buckets: document.buckets.filter((item) => item.id !== bucket.id),
         holdings: document.holdings.map((holding) => holding.bucketId === bucket.id ? { ...holding, bucketId: null } : holding) });
+      focusLater('goals-add');
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'The goal was not removed.'); }
   }
   async function assign(holding: LocalHolding, bucketId: string) {
@@ -129,11 +138,11 @@ export function GoalsBuckets({ document, busy, today, onSave }: {
     try { await onSave({ ...document, holdings: document.holdings.map((item) => holdingKey(item.accountId, item.id) === key ? { ...item, bucketId: bucketId || null } : item) }); }
     catch (failure) { setError(failure instanceof Error ? failure.message : 'The holding was not assigned.'); }
   }
-  if (editing !== null) return <BucketEditor document={document} bucket={editing === 'new' ? null : editing} busy={busy} onSave={saveBucket} onCancel={() => setEditing(null)} />;
+  if (editing !== null) return <BucketEditor document={document} bucket={editing === 'new' ? null : editing} busy={busy} onSave={saveBucket} onCancel={() => closeEditor(editing === 'new' ? 'goals-add' : `bucket-${editing.id}`)} />;
   return <>
     <section aria-labelledby="goals-title">
       <div className="folio-section-heading"><div><h2 id="goals-title">Goals and buckets</h2><p>Give your money a purpose. folio compares how quickly each goal's money can be reached with when the goal needs it.</p></div>
-        <div className="folio-actions"><button disabled={busy || document.buckets.length >= 50} onClick={() => setEditing('new')}>Add a goal</button></div></div>
+        <div className="folio-actions"><button id="goals-add" disabled={busy || document.buckets.length >= 50} onClick={() => setEditing('new')}>Add a goal</button></div></div>
       {error && <p className="folio-error" role="alert">{error}</p>}
       {document.buckets.length === 0 && <p>No goals yet. Start with an emergency reserve that you can reach the same day, then add dated goals.</p>}
       {overview.buckets.map((status) => <BucketCard key={status.bucket.id} status={status} document={document} busy={busy} onEdit={() => setEditing(status.bucket)} onRemove={() => { void removeBucket(status.bucket); }} />)}
@@ -145,8 +154,14 @@ export function GoalsBuckets({ document, busy, today, onSave }: {
       {current.length === 0 ? <p>No holdings are recorded yet. Add them in Accounts and holdings.</p> : <div className="folio-table-wrap" tabIndex={0} role="region" aria-label="Goal assignments; scroll horizontally for all columns"><table><caption>Current holdings and their goals</caption><thead><tr><th scope="col">Holding</th><th scope="col">Account</th><th scope="col">Value</th><th scope="col">Can be reached</th><th scope="col">Goal</th></tr></thead><tbody>
         {current.map((holding) => {
           const access = holdingAccess(holding);
-          return <tr key={holdingKey(holding.accountId, holding.id)}><th scope="row">{holding.name}</th><td>{document.accounts.find((account) => account.id === holding.accountId)?.name}</td><td>{money(holding.valueMinor)}</td><td>{ACCESS_HELD[access.access]}{access.availableDate && <small>Pays out {access.availableDate}</small>}</td>
-            <td><select aria-label={`Goal for ${holding.name}`} value={holding.bucketId ?? ''} disabled={busy} onChange={(event) => { void assign(holding, event.target.value); }}><option value="">Not assigned</option>{document.buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.label}</option>)}</select></td></tr>;
+          const key = holdingKey(holding.accountId, holding.id);
+          return <tr key={key}><th scope="row">{holding.name}</th><td>{document.accounts.find((account) => account.id === holding.accountId)?.name}</td><td>{money(holding.valueMinor)}</td><td>{ACCESS_HELD[access.access]}{access.availableDate && <small>Pays out {access.availableDate}</small>}</td>
+            <td><select aria-label={`Goal for ${holding.name}`} aria-disabled={busy || undefined} value={pending?.key === key ? pending.bucketId : holding.bucketId ?? ''} onChange={(event) => {
+              if (busy) return;
+              const bucketId = event.target.value;
+              setPending({ key, bucketId });
+              void assign(holding, bucketId).finally(() => setPending(null));
+            }}><option value="">Not assigned</option>{document.buckets.map((bucket) => <option key={bucket.id} value={bucket.id}>{bucket.label}</option>)}</select></td></tr>;
         })}
       </tbody></table></div>}
     </section>}

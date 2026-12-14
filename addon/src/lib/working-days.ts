@@ -10,7 +10,9 @@ export function dayNumber(date: string): number {
 }
 
 export function isoFromDayNumber(day: number): string {
-  return new Date(day * DAY_MS).toISOString().slice(0, 10);
+  const date = new Date(day * DAY_MS).toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Date outside the supported range of years 1 to 9999.');
+  return date;
 }
 
 export function addDays(date: string, days: number): string {

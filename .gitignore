@@ -72,3 +72,5 @@ scripts/.leak-patterns.local.txt
 # Added by autopilot
 *.png
 screenshots/
+# Design evidence captured from generated data only (see docs/design-goals-maturities.md). Never real figures.
+!docs/design-evidence/**/*.png

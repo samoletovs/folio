@@ -118,6 +118,8 @@ test('version 3 rejects contradictory buckets, fixed terms, currency exposure an
     [{ ...document, buckets: [{ ...bucket, targetDate: '2030-02-30' }] }, /target date/],
     [{ ...document, buckets: [{ ...bucket, returnBps: 2001 }] }, /assumed return/],
     [holding({ fixedTerm: { ...term, maturityDate: term.issueDate } }), /maturity date/],
+    [holding({ fixedTerm: { ...term, maturityDate: '9999-12-31' } }), /before the year 9999/],
+    [{ ...document, buckets: [{ ...bucket, targetDate: '9999-01-01' }] }, /before the year 9999/],
     [holding({ fixedTerm: { ...term, termMonths: 18 } }), /whole years/],
     [holding({ fixedTerm: { ...term, earlyExit: 'never' } }), /early exit/],
     [holding({ fixedTerm: { ...term, rateBps: 10_001 } }), /rate/],

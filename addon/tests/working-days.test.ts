@@ -25,4 +25,6 @@ test('payouts move past weekends and Latvian public holidays', () => {
   assert.equal(nextWorkingDay('2026-12-31'), '2027-01-04', 'the year end, New Year and the weekend');
   assert.equal(isWorkingDay('2026-05-01'), false);
   assert.equal(isWorkingDay('2026-05-05'), true);
+  assert.equal(nextWorkingDay('9998-12-31'), '9999-01-04', 'the latest supported planning date still has a payout day');
+  assert.throws(() => nextWorkingDay('9999-12-31'), /supported range/, 'a payout beyond year 9999 fails clearly instead of returning a malformed date');
 });

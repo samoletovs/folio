@@ -226,6 +226,7 @@ when the row's kind can no longer have one.
 A workspace is bounded to 100 accounts and 5,000 current holdings in total.
 An import that would exceed those bounds is rejected before saving. A workspace
 also holds at most 50 goal buckets and 20 plans of up to 240 instalments each.
+Planning dates must fall before the year 9999.
 
 This is not an automatic IBKR, bank, or other broker translator. Normalize a
 broker export locally into this format. Do not upload statements to an LLM for

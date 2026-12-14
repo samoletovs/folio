@@ -151,6 +151,8 @@ function minor(value: unknown, field: string, minimum = 0): number {
 function date(value: unknown, field: string): string {
   const result = text(value, field);
   if (calendarDate(result) === null) throw new Error(`Invalid portfolio ${field}: use a genuine YYYY-MM-DD date.`);
+  // Payouts move forward to a working day, and calendar events end a day later; both must stay in four-digit years.
+  if (result > '9998-12-31') throw new Error(`Invalid portfolio ${field}: use a date before the year 9999.`);
   return result;
 }
 function fixedTerm(input: unknown): FixedTerm {

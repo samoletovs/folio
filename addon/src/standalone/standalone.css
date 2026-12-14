@@ -8,7 +8,16 @@ body { margin: 0; }
 .folio .folio-card { padding: 1.5rem 0; border-bottom: 1px solid var(--folio-line); }
 .folio .folio-card:last-of-type { border-bottom: 0; }
 .folio .folio-card .folio-totals { margin: 1.25rem 0; }
-.folio .folio-field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; align-items: end; margin-top: 1rem; }
+.folio .folio-card details { border-bottom: 0; padding-bottom: 0; }
+.folio .folio-field-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1rem; align-items: end; margin-top: 1rem; }
+.folio .folio-field-grid > .folio-actions { grid-column: 1 / -1; }
+.folio .folio-field-grid > button { justify-self: start; }
+.folio .folio-field-grid + .folio-check { margin-top: 1rem; }
 .folio .folio-subheading { margin-top: 2rem; }
-.folio table.folio-compact { min-width: 30rem; }
+.folio table.folio-compact { min-width: 0; }
+.folio .folio-compact .folio-row-actions { flex-wrap: wrap; }
+.folio .folio-nowrap { white-space: nowrap; }
+.folio .folio-instalments { list-style: none; padding: 0; margin: .5rem 0 1rem; border-top: 1px solid var(--folio-line); }
+.folio .folio-instalments li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--folio-line); }
+.folio .folio-instalment-facts { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; font-variant-numeric: tabular-nums; }
 .folio ul.folio-warning { margin: 1rem 0; }

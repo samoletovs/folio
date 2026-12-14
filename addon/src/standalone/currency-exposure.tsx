@@ -14,10 +14,10 @@ export function CurrencyExposureSummary({ document }: { document: PortfolioDocum
       : <>
         <p>From the currency shares that you entered for each holding. Values stay in {base}; folio does not convert currencies or fetch exchange rates.</p>
         <dl className="folio-totals"><div><dt>Exposed to other currencies</dt><dd>{formatBps(summary.foreignShareBps)}</dd></div></dl>
-        <div className="folio-table-wrap" tabIndex={0} role="region" aria-label="Currency exposure; scroll horizontally for all columns"><table className="folio-compact"><caption>Recorded value by currency</caption><thead><tr><th scope="col">Currency</th><th scope="col">Value ({base})</th><th scope="col">Share</th><th scope="col">Holdings</th><th scope="col">Reported in that currency</th></tr></thead><tbody>
-          {summary.foreign.map((item) => <tr key={item.currency}><th scope="row">{item.currency}</th><td>{money(item.exposureMinor)}</td><td>{share(item.exposureMinor)}</td><td>{item.holdings}</td>
+        <div className="folio-table-wrap" tabIndex={0} role="region" aria-label="Currency exposure; scroll horizontally for all columns"><table className="folio-compact"><caption>Recorded value by currency</caption><thead><tr><th scope="col">Currency</th><th scope="col">Value ({base})</th><th scope="col">Share</th><th scope="col">Reported in that currency</th></tr></thead><tbody>
+          {summary.foreign.map((item) => <tr key={item.currency}><th scope="row">{item.currency}<small>{item.holdings} {item.holdings === 1 ? 'holding' : 'holdings'}</small></th><td>{money(item.exposureMinor)}</td><td>{share(item.exposureMinor)}</td>
             <td>{item.missingAmounts === item.holdings ? 'Not reported' : formatMoney(item.reportedMinor, item.currency)}{item.missingAmounts > 0 && item.missingAmounts < item.holdings && <small>{item.missingAmounts} {item.missingAmounts === 1 ? 'holding has' : 'holdings have'} no reported amount</small>}</td></tr>)}
-          <tr><th scope="row">{base}<small>Not assigned to another currency</small></th><td>{money(summary.baseMinor)}</td><td>{share(summary.baseMinor)}</td><td></td><td></td></tr>
+          <tr><th scope="row">{base}<small>Not assigned to another currency</small></th><td>{money(summary.baseMinor)}</td><td>{share(summary.baseMinor)}</td><td></td></tr>
         </tbody></table></div>
       </>}
   </section>;

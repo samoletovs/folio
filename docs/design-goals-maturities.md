@@ -53,4 +53,12 @@ formula. No code or text was copied. Tests use only synthetic data.
 ## Evidence
 
 Source-bound captures and the independent review are in
-`docs/design-evidence/goals-and-maturities/`.
+`docs/design-evidence/goals-and-maturities/`. They use generated data only.
+
+## Known limits
+
+- Goals and buckets lists every goal in each holding's goal selector. With 600
+  holdings and 50 goals, the screen takes about 1.7 seconds to open; with 150
+  holdings and 12 goals, under 0.2 seconds.
+- Payout dates ignore one-off public holidays and Cabinet day transfers.
+- Interest is before tax, and folio does not model early-exit penalties.

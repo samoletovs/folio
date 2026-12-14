@@ -24,7 +24,12 @@ optional local fact retrieval are implemented. `docs/` remain the source of inte
 - `docs/plan.md` — approved architecture and build sequence, seeded from the
   deep-research report and updated for implementation.
 - `docs/ips-format.md` — versioned private IPS structure and calculation contract.
-- `docs/standalone.md` — standalone snapshots, local runtime, CSV format and backups.
+- `docs/standalone.md` — standalone snapshots, local runtime, CSV format, goal
+  buckets, fixed terms, plans, currency exposure, calendar export and backups.
+- `docs/design-goals-maturities.md` — design record for the goals, maturities,
+  plans and currency screens.
+- [`.impeccable.md`](.impeccable.md) — product design brief; read it before UI work.
+  [`.design-scope.json`](.design-scope.json) lists the screens of the current UI change.
 - `docs/glossary.md` — domain terms (IPS, TWR/MWR, rebalancing, asset
   location, tax lot, TER, PSD2, UCITS, 3rd pillar, investment account, …).
 - `docs/questions.md` — open questions, with a **Resolved** section.

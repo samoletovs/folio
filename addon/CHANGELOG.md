@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Planning for standalone workspaces, which are now document version 3; version 1
+  and 2 data still opens. Goal buckets show how quickly their money can be reached,
+  progress, the monthly saving needed and months of spending covered, with flags
+  for slow, locked, price-sensitive or late money. Fixed terms (savings bonds, term
+  deposits) appear on a maturity ladder with Latvian working-day payout dates and
+  contractual simple interest. Instalment plans record purchases as bought or
+  skipped, with an optional dip rule against manually entered index levels.
+  Holdings can record currency exposure, summarised without conversion. Upcoming
+  dates export as an iCalendar file without amounts. CSV re-imports keep these
+  details for existing holding IDs.
+
 - Import reconciliation for standalone CSV snapshots: optional `status`, `cost`,
   `mark`, `dividends`, `realized` and `fees` columns kept as separate source facts
   (blank means unknown, not zero), and an optional source total. The preview lists

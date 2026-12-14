@@ -33,6 +33,29 @@
   are large / withdrawals begin.
 - **Behavior gap** — the return investors lose to mistimed buying/selling.
 
+## Goals, fixed terms and plans
+
+- **Goal bucket** — a named purpose for money, such as an emergency reserve or
+  a dated goal, with the access it needs: the same day, within days, or locked.
+  folio compares it with how quickly each assigned holding can become cash.
+- **Months of cover** — how many months of the stated spending an emergency
+  reserve pays, counting only money reachable the same day or within days.
+- **Sinking fund** — saving a fixed amount each month to reach a target by a
+  date; folio's monthly saving assumes month-end deposits and the owner's
+  assumed return.
+- **Fixed term** — a savings product that returns its principal on a maturity
+  date with contractual interest, such as a savings bond or a term deposit.
+- **Maturity ladder** — fixed terms listed by payout date, so that money comes
+  back in steps; payouts move to the next working day.
+- **Instalment plan (dollar-cost averaging)** — investing a total in regular
+  parts instead of at once; folio records the plan and each outcome, never orders.
+- **Dip rule / drawdown** — the fall of an index from its peak, in percent; a
+  plan's rule is met when the fall reaches the owner's trigger.
+- **Currency exposure** — the share of a holding's value that depends on another
+  currency, such as a fund of US shares; recorded by the owner, never converted.
+- **iCalendar (.ics)** — the standard calendar file format (RFC 5545) that folio
+  exports for upcoming dates, without amounts.
+
 ## Instruments & jurisdiction
 
 - **UCITS ETF** — EU-regulated pooled fund; the typical building block for an

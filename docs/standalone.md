@@ -43,6 +43,102 @@ unsubmitted form edits are discarded. Removing an account removes its current
 holdings after confirmation, not archived snapshots or any real brokerage
 asset. Existing IPS references remain visible as issues until explicitly reviewed.
 
+A holding can also carry three optional planning details: its goal bucket, its
+fixed term, and its currency exposure. They are described below. They never
+change the holding value used for allocation and IPS review.
+
+## Goals and buckets
+
+A goal bucket gives money a purpose. Each bucket records a name, how quickly its
+money is needed (the same day, within a few days, or able to stay locked), and
+optional figures: a target amount, a goal date, the monthly spending it covers,
+and an assumed yearly return. Assign each holding to at most one bucket, in the
+holding editor or in the assignment table of **Goals and buckets**. Removing a
+bucket keeps its holdings and makes them unassigned.
+
+folio classifies how quickly each unsold holding can become cash:
+
+| Holding | Can be reached |
+| --- | --- |
+| Cash without a fixed term | The same day |
+| Fixed term with early exit | Within days; interest can be lost |
+| Fixed term without early exit | Locked until its payout date |
+| Security without a fixed term | Within days, with price risk |
+| Private pension, real estate, or any frozen holding | Locked |
+
+For each bucket, folio shows the assigned value split by those levels, the share
+of the target reached (rounded down), and the amount still needed. With a goal
+date, it shows the monthly saving that reaches the target on time: deposits at
+each month end, the assumed yearly return compounded monthly (none if blank), and
+the result rounded up to the next minor unit. A goal in the current month needs
+the whole remaining amount. With monthly spending, it shows the months of spending
+covered by money reachable the same day or within days, in tenths, rounded down.
+
+A bucket is flagged when money is slower than the bucket needs, when invested
+money can fall in price before it is needed (any bucket that is not locked, or a
+dated goal less than five years away), when a fixed term pays out after the goal
+date, when a holding is frozen, and when the goal date has passed. Flags are
+prompts for review, not instructions.
+
+## Fixed terms and the maturity ladder
+
+A security or cash holding can record a fixed term: a start date, a term of 1 to
+12 months or 1 to 30 whole years, a maturity date, a yearly rate, whether early
+exit is possible, and whether it renews automatically. Enter the principal as the
+holding value. The maturity date follows the start date and the term until you
+edit it; the ladder flags dates that do not span the stated term.
+
+Interest is simple contractual interest, before tax, in minor units rounded
+half-up: rate x months / 12 at maturity for terms up to 12 months, and the yearly
+rate once a year for longer terms, with the principal at maturity. A payout on a
+weekend or a Latvian public holiday moves to the next working day (including the
+moved holiday when 4 May or 18 November falls on a weekend). One-off holidays and
+Cabinet day transfers are not modelled. Your provider's statement is authoritative.
+
+**Maturities and plans** lists unsold fixed terms by payout date with their status:
+running, paying out within 60 days, or matured. A matured term keeps its old dates
+until you update the holding, either with the renewed term or as the cash balance
+that you received. Upcoming payments are also grouped by payout month.
+
+## Investment plans and the dip rule
+
+A plan splits a total into 1 to 240 equal monthly instalments from a first due
+date; any remainder goes to the earliest instalments, one minor unit each, so the
+total is exact. Record each instalment as bought, with its date and the amount
+actually invested, or as skipped; both can be undone. folio records intentions
+and outcomes. It never places an order.
+
+An optional dip rule names an index and a trigger, such as 10%. Record the index
+level, the peak of your chosen period (for example the 52-week high) and the
+reading date from your broker or a market data site; folio does not fetch prices.
+The rule is met when the fall from the peak, rounded down to a basis point, is at
+least the trigger. folio shows the highest level that meets the rule and marks a
+reading older than seven days as stale.
+
+## Currency exposure
+
+For each holding, record up to five other currencies, the share of the holding's
+value exposed to each (at most 100% in total), and optionally the amount reported
+in that currency. **Accounts and holdings** then shows the base-currency value
+exposed to each currency, rounded down per holding, and the remainder that stays
+in the base currency. The two always add up to the recorded total. Amounts
+reported in another currency are summed in that currency and never converted;
+folio fetches no exchange rates.
+
+## Calendar export
+
+**Maturities and plans** can download upcoming dates as an iCalendar (RFC 5545)
+file: fixed-term payouts and yearly interest payments on their working-day dates,
+planned instalments, and goal dates. Past dates, bought or skipped instalments and
+sold holdings are omitted. Events are all-day, with an optional reminder 1 to 14
+days before.
+
+The file is **not encrypted**, so a calendar app can read it. It never contains
+amounts. Names of holdings, plans and goals are omitted unless you select them.
+Event identifiers are hashes, so they reveal no folio identifiers; they stay the
+same between exports, so many calendar apps update an imported event instead of
+adding a copy.
+
 ## CSV snapshot import
 
 The generic format is UTF-8, comma-delimited, with a header:
@@ -122,8 +218,14 @@ Other accounts and recorded snapshots are unchanged. Reimporting the same
 snapshot does not accumulate duplicates. Removed or changed kinds can require
 an IPS classification review.
 
+The CSV has no planning columns. A replacement keeps the goal bucket, fixed term
+and currency exposure of each row whose holding ID already exists in the
+account. A row with a new ID starts without them, and a fixed term is dropped
+when the row's kind can no longer have one.
+
 A workspace is bounded to 100 accounts and 5,000 current holdings in total.
-An import that would exceed those bounds is rejected before saving.
+An import that would exceed those bounds is rejected before saving. A workspace
+also holds at most 50 goal buckets and 20 plans of up to 240 instalments each.
 
 This is not an automatic IBKR, bank, or other broker translator. Normalize a
 broker export locally into this format. Do not upload statements to an LLM for
@@ -158,16 +260,20 @@ defense against malware, malicious extensions, screenshots, or an unlocked
 device. Use full-disk encryption and a trusted browser.
 
 Encrypted backups use the `folio-encrypted-portfolio` version-1 envelope and
-contain current accounts, holdings, the optional IPS, and recorded snapshots.
-They are distinct from the optional addon's IPS-only backups. The encrypted file
+contain current accounts, holdings, the optional IPS, goal buckets, plans and
+recorded snapshots. They are distinct from the optional addon's IPS-only backups. The encrypted file
 limit is 10 MiB; the plaintext document is bounded below that limit. Backup and
 restore are explicit local file operations, not sync.
 
-The plaintext workspace document is version 2, which adds holding status and
-source facts. Version 1 workspaces and backups still open: their holdings become
-open positions with every source fact unknown, and the next save writes version 2.
-An older build of the app rejects a version 2 document as unsupported rather than
-dropping those fields.
+The plaintext workspace document is version 3. Version 2 added holding status
+and source facts; version 3 adds goal buckets, plans, and each holding's bucket,
+fixed term and currency exposure. Version 1 and 2 workspaces and backups still
+open: missing facts are unknown, holdings have no planning details, and there are
+no buckets or plans. The next save writes version 3. Each version is strict: a
+version 2 document cannot carry version 3 fields, and a version 3 document must
+state them. An older build of the app rejects a newer document as unsupported
+rather than dropping fields, so update every local copy before opening a backup
+from a newer build.
 
 Keep backups in private storage outside git. There is no password reset. If
 the stored record is structurally damaged, Recover damaged storage can clear

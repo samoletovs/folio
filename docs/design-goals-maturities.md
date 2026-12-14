@@ -38,7 +38,7 @@ one document version, so they ship together.
 - **Holding editor**: goal select, a fixed-term fieldset for investments and cash,
   and up to five currency rows.
 - **Goals and buckets**: one card per goal with totals, access split and flags,
-  and an assignment table whose selects save immediately.
+  and an assignment list whose goal selectors save immediately.
 - **Maturities and plans**: the ladder and monthly payouts, plan cards with the
   next and overdue instalments, dip readings, all instalments, and the calendar export.
 

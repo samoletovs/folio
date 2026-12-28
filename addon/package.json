@@ -26,19 +26,21 @@
     "bundle": "npm run clean && npm run build && npm run package",
     "validate:package": "node scripts/validate-package.mjs",
     "test": "node scripts/test.mjs",
+    "test:browser": "playwright test",
     "test:packaging": "node --test tests/packaging.test.mjs",
     "check:tracked-data": "node ../scripts/check-tracked-data.mjs --history",
     "lint": "tsc --noEmit",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "csv-parse": "^7.0.2",
     "@wealthfolio/addon-sdk": "^2.0.0",
     "@wealthfolio/ui": "^3.13.1",
+    "csv-parse": "^7.0.2",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@tailwindcss/vite": "^4.1.13",
     "@types/node": "^20.0.0",
     "@types/react": "^19.1.1",

@@ -14,11 +14,16 @@ Use Node.js 22.18 or later and npm, with the checked-in lockfile.
 
 ```text
 npm ci
+npx playwright install --with-deps chromium
 npm run type-check
 npm test
 npm run bundle
 npm run dev:server
 ```
+
+The browser privacy regression test uses an isolated Chromium profile and
+starts its own standalone server on `127.0.0.1:4179`. Run it alone with
+`npm run test:browser`. The browser installation is needed once per machine.
 
 `bundle` creates a ZIP from an explicit public-file allowlist. The addon targets
 the SDK 2 host contract and React supplied by Wealthfolio. Do not interpret the

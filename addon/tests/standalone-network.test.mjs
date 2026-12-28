@@ -51,9 +51,15 @@ test('the network guard rejects external and other loopback origins', async ({ c
     await Promise.all([
       fetch('https://example.com/fixture').catch(() => {}),
       fetch('http://127.0.0.1:4180/fixture').catch(() => {}),
+      new Promise((resolve) => {
+        const socket = new WebSocket('wss://example.org/fixture');
+        socket.addEventListener('close', resolve);
+        socket.addEventListener('error', resolve);
+      }),
     ]);
   });
   expect(requests).toContain('https://example.com');
   expect(requests).toContain('http://127.0.0.1:4180');
+  expect(requests).toContain('https://example.org');
   expect(() => assertOnlyAppOrigin(requests)).toThrow();
 });

@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { chromium } from '@playwright/test';
 import { addonRoot, isMainModule } from './paths.mjs';
 
 export async function discoverTests(root = addonRoot) {
@@ -21,6 +23,16 @@ if (isMainModule(import.meta.url)) {
     if (result.error) throw new Error('Could not start the Node test runner.');
     process.exitCode = result.status ?? 1;
     if (process.exitCode === 0) {
+      const configuredBrowser = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+      const executable = configuredBrowser || chromium.executablePath();
+      if (!existsSync(executable)) {
+        if (configuredBrowser) throw new Error(`Configured Chromium executable was not found: ${configuredBrowser}`);
+        const install = spawnSync(process.execPath, [
+          join('node_modules', '@playwright', 'test', 'cli.js'), 'install', 'chromium',
+        ], { cwd: addonRoot, stdio: 'inherit' });
+        if (install.error) throw new Error('Could not install Chromium for the browser tests.');
+        if (install.status !== 0) throw new Error('Could not install Chromium for the browser tests.');
+      }
       const browser = spawnSync(process.execPath, [join('node_modules', '@playwright', 'test', 'cli.js'), 'test'], {
         cwd: addonRoot,
         stdio: 'inherit',

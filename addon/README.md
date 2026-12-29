@@ -20,6 +20,12 @@ npm run bundle
 npm run dev:server
 ```
 
+The browser privacy regression test uses an isolated Chromium profile and
+starts its own standalone server on `127.0.0.1:4179`. Run it alone with
+`npm run test:browser`. `npm test` installs the Playwright Chromium browser on
+first run if it is missing. On Linux CI, install required system dependencies
+with `npx playwright install --with-deps chromium` before running the tests.
+
 `bundle` creates a ZIP from an explicit public-file allowlist. The addon targets
 the SDK 2 host contract and React supplied by Wealthfolio. Do not interpret the
 minimum version in the manifest as proof of compatibility with every desktop

@@ -36,6 +36,8 @@ jobs:
         run: npm run check:tracked-data
       - name: Install locked dependencies
         run: npm ci
+      - name: Install browser for privacy regression test
+        run: npx playwright install --with-deps chromium
       - name: Type-check
         run: npm run type-check
       - name: Test generated fixtures and delivery guards

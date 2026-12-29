@@ -74,6 +74,7 @@ test('test discovery explicitly lists TS and MJS tests, tolerating either suffix
   await writeFile(join(root, 'tests', 'zeta.test.ts'), 'export {};\n');
   assert.deepEqual(await discoverTests(root), [join('tests', 'zeta.test.ts')]);
   await writeFile(join(root, 'tests', 'alpha with spaces.test.mjs'), 'export {};\n');
+  await writeFile(join(root, 'tests', 'standalone-network.test.mjs'), 'export {};\n');
   await mkdir(join(root, 'tests', 'directory.test.ts'));
   assert.deepEqual(await discoverTests(root), [
     join('tests', 'alpha with spaces.test.mjs'), join('tests', 'zeta.test.ts'),
